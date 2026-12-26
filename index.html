@@ -430,7 +430,7 @@
 
     function ensureToken() {
       if (!qgToken) {
-        qgToken = prompt("Digite a senha do QG Operacional:") || "";
+        qgToken = (prompt("Digite a senha do QG Operacional:") || "").trim();
         if (qgToken) sessionStorage.setItem("qg_token", qgToken);
       }
       return qgToken;
@@ -534,7 +534,6 @@
     }));
 
     let approvals = [];
-
     let mode = "autonomo";
     let bgMode = "auto";
     let showBubbles = true;
@@ -558,6 +557,16 @@
       return state.find(a => a.id === n || normalize(a.name) === n) || state.find(a => a.id === "renata");
     }
 
+    async function postToBackend(payload) {
+      const res = await fetch(WEB_APP_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return res.json();
+    }
+
     async function loadStateFromBackend() {
       const token = ensureToken();
       if (!token) {
@@ -568,6 +577,7 @@
       setSyncPill("Sincronizando...");
       try {
         const res = await fetch(`${WEB_APP_URL}?action=state&token=${encodeURIComponent(token)}`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (data && data.ok) {
           if (Array.isArray(data.alcadas)) {
@@ -1045,11 +1055,7 @@
       renderApprovals();
       setSyncPill("Salvando...");
       try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "decide_alcada", id, status, token })
-        });
-        const data = await res.json();
+        const data = await postToBackend({ action: "decide_alcada", id, status, token });
         if (data && data.ok) {
           setSyncPill("Online · Sheets", "online");
         } else if (data && String(data.error || "").toLowerCase().includes("negado")) {
@@ -1100,11 +1106,7 @@
       setSyncPill("Consultando IA...");
 
       try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "command", text, token })
-        });
-        const data = await res.json();
+        const data = await postToBackend({ action: "command", text, token });
         if (data && data.ok && data.ai) {
           const ai = data.ai;
           const ag = findAgentByAny(ai.agente || "renata");
