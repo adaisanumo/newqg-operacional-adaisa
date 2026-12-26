@@ -183,7 +183,7 @@
     }
 
     .stage-wrap.scene-copa .agent.seated-sofa img {
-      height: clamp(145px, 20.5cqw, 225px);
+      height: clamp(175px, 24.5cqw, 268px);
     }
 
     .stage-wrap.scene-reuniao .agent img {
@@ -220,8 +220,8 @@
       left: 50%;
       transform: translateX(-50%);
       margin-bottom: 10px;
-      min-width: 138px;
-      max-width: 215px;
+      min-width: 130px;
+      max-width: min(205px, 28cqw);
       padding: 6px 10px;
       border-radius: 10px;
       background: rgba(15, 21, 32, 0.97);
@@ -408,15 +408,15 @@
       reuniaoVazia: "./reuniao_vazia.png"
     };
 
-    // Marcelly, Júlia e João têm sprites *_cafe.png sentados -> ocupam o sofá verde à esquerda
-    // Lúcia, Luciano e Renata ficam em pé ao longo do balcão/tapete à direita
+    // Marcelly, Júlia e João têm sprites *_cafe.png sentados -> centralizados no sofá verde à esquerda
+    // Lúcia, Luciano e Renata ficam em pé ao longo do tapete/balcão à direita, longe da margem
     const COFFEE_SPOTS = {
-      joao:     { x: 19, y: 74, scale: 0.96, seatedOnSofa: true },
-      marcelly: { x: 27, y: 74, scale: 0.96, seatedOnSofa: true },
-      julia:    { x: 35, y: 74, scale: 0.96, seatedOnSofa: true },
-      lucia:    { x: 56, y: 88, scale: 1.0,  seatedOnSofa: false },
-      luciano:  { x: 71, y: 94, scale: 1.06, seatedOnSofa: false },
-      renata:   { x: 85, y: 89, scale: 1.0,  seatedOnSofa: false }
+      joao:     { x: 18, y: 75, scale: 1.06, seatedOnSofa: true },
+      marcelly: { x: 29, y: 75, scale: 1.08, seatedOnSofa: true },
+      julia:    { x: 40, y: 75, scale: 1.06, seatedOnSofa: true },
+      lucia:    { x: 64, y: 90, scale: 1.02, seatedOnSofa: false },
+      luciano:  { x: 75, y: 95, scale: 1.06, seatedOnSofa: false },
+      renata:   { x: 85, y: 91, scale: 1.02, seatedOnSofa: false }
     };
 
     const MEETING_SEATS = {
@@ -873,13 +873,13 @@
       });
 
       if (nextMode === "reuniao") {
-        // Sala começa vazia: só quem já estiver em 'meeting' aparece
         renderAgents();
         return;
       }
 
       if (nextMode === "cafe") {
         let count = 0;
+        let firstCafeBubbleShown = false;
         state.forEach((ag, idx) => {
           clearAgentTimers(ag);
           ag.bubble = "";
@@ -888,7 +888,10 @@
             ag.deskActive = false;
             ag.x = ag.spot.x;
             ag.y = ag.spot.y;
-            ag.bubble = ag.quoteCafe;
+            if (!firstCafeBubbleShown) {
+              ag.bubble = ag.quoteCafe;
+              firstCafeBubbleShown = true;
+            }
             count++;
           } else {
             ag.status = "working";
@@ -1024,7 +1027,7 @@
       }
     }, 15000);
 
-    pushChat("Renata", "var(--renata)", "QG atualizado: sofá à esquerda para Marcelly, Júlia e João; reunião vazia até convocação.");
+    pushChat("Renata", "var(--renata)", "QG atualizado: sofá da copa calibrado, Lúcia afastada da borda e reunião vazia até convocação.");
     renderAgents();
     renderApprovals();
   </script>
