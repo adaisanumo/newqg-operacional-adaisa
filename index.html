@@ -13,6 +13,7 @@
     --text: #f5efe8;
     --muted: #b8a89a;
     --coffee: #322219;
+    --cream: #efe4d6;
     --gold: #c8a45d;
     --green: #2f5d50;
     --ok: #3ca370;
@@ -79,10 +80,10 @@
   .layout {
     flex: 1;
     display: grid;
-    grid-template-columns: 1.5fr 1fr;
+    grid-template-columns: 1.55fr 1fr;
     min-height: 0;
   }
-  @media (max-width: 900px) {
+  @media (max-width: 960px) {
     .layout { grid-template-columns: 1fr; }
   }
   .stage-wrap {
@@ -91,46 +92,155 @@
     flex-direction: column;
     gap: 10px;
   }
-  .stage {
+  .office-scene {
     position: relative;
-    background: linear-gradient(160deg, #271c16 0%, #19130f 100%);
+    width: 100%;
+    min-height: 500px;
+    border-radius: 16px;
     border: 1px solid var(--border);
-    border-radius: 14px;
-    padding: 16px;
-    min-height: 360px;
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
-    align-content: start;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(200, 164, 93, 0.14), transparent 35%),
+      radial-gradient(circle at 80% 25%, rgba(47, 93, 80, 0.22), transparent 40%),
+      repeating-linear-gradient(
+        90deg,
+        #281c15 0px,
+        #281c15 44px,
+        #221711 44px,
+        #221711 46px
+      );
+    box-shadow: inset 0 0 0 1px rgba(245, 239, 232, 0.04);
   }
-  .desk {
-    background: rgba(50, 34, 25, 0.55);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 12px;
-    position: relative;
+  .office-scene.meeting-mode {
+    background:
+      radial-gradient(circle at 50% 45%, rgba(200, 164, 93, 0.18), transparent 52%),
+      linear-gradient(180deg, #211813 0%, #17110d 100%);
   }
-  .desk.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(200,164,93,0.35); }
-  .desk-role { font-size: 11px; color: var(--muted); }
-  .desk-name { font-size: 15px; font-weight: 700; margin: 2px 0 6px; }
-  .desk-status { font-size: 11px; color: #9fd8c4; }
-  .bubble {
-    margin-top: 8px;
-    background: #f5efe8;
-    color: #211712;
+  .room-zone {
+    position: absolute;
+    border: 1px solid rgba(200, 164, 93, 0.28);
     border-radius: 10px;
-    padding: 7px 9px;
+    background: rgba(20, 15, 12, 0.55);
+    padding: 4px 10px;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .zone-meeting { top: 14px; left: 16px; }
+  .zone-copa { top: 14px; right: 16px; border-color: rgba(126, 200, 179, 0.35); color: #9fd8c4; }
+  .zone-floor { bottom: 12px; left: 16px; border-color: transparent; background: transparent; color: var(--muted); }
+
+  .meeting-table {
+    position: absolute;
+    left: 50%;
+    top: 52%;
+    transform: translate(-50%, -50%);
+    width: 48%;
+    height: 118px;
+    border-radius: 28px;
+    background: linear-gradient(180deg, #4b3325 0%, #322219 100%);
+    border: 2px solid rgba(200, 164, 93, 0.45);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    color: var(--cream);
     font-size: 12px;
-    line-height: 1.35;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .office-scene.meeting-mode .meeting-table { display: flex; }
+
+  .agent-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 156px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    transition: left 0.45s ease, top 0.45s ease, transform 0.25s ease;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .agent-node.active { z-index: 5; transform: translate(-50%, -52%) scale(1.03); }
+
+  .speech-bubble {
+    background: var(--cream);
+    color: #211712;
+    border: 1px solid var(--gold);
+    border-radius: 10px;
+    padding: 5px 8px;
+    font-size: 11px;
+    line-height: 1.28;
+    max-width: 175px;
+    text-align: center;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
     display: none;
   }
-  .bubble.show { display: block; }
+  .speech-bubble.show { display: block; }
+
+  .desk-station {
+    width: 100%;
+    background: rgba(50, 34, 25, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 8px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
+  .agent-node.active .desk-station {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 1px rgba(200, 164, 93, 0.55), 0 10px 22px rgba(0, 0, 0, 0.45);
+  }
+  .avatar-frame {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    background: #1a130f;
+    border: 2px solid var(--agent-color, var(--gold));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .avatar-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .agent-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--agent-color, var(--text));
+  }
+  .agent-role {
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+  }
+  .agent-tag {
+    font-size: 9px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(47, 93, 80, 0.35);
+    color: #bfe8da;
+    border: 1px solid rgba(126, 200, 179, 0.35);
+  }
+
   .sidebar {
     border-left: 1px solid var(--border);
     background: var(--panel);
     display: flex;
     flex-direction: column;
-    min-height: 420px;
+    min-height: 440px;
   }
   .tabs {
     display: flex;
@@ -215,8 +325,15 @@
 
 <div class="layout">
   <div class="stage-wrap">
-    <div id="stage" class="stage"></div>
+    <div id="officeScene" class="office-scene">
+      <div class="room-zone zone-meeting">Sala de Reunião &amp; Operações</div>
+      <div class="room-zone zone-copa">Copa / Café</div>
+      <div class="meeting-table">MESA DE ALINHAMENTO — NUMO</div>
+      <div id="agentsLayer"></div>
+      <div class="room-zone zone-floor">Clique em um agente para focar o comando</div>
+    </div>
   </div>
+
   <aside class="sidebar">
     <div class="tabs">
       <button id="tabBtnChat" class="tab active" onclick="switchTab('chat')">Sala de Reunião</button>
@@ -234,20 +351,69 @@
 <script>
 const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzWovgq4dqe5nXhPPI5I9AhvR6JZqkfT1NiGamHyJYv0cACxK2D1PCFFtV70GWh1IXi6g/exec";
 const STORAGE_KEY = "qg_numo_token_v1";
+// Se quiser usar imagens PNG/SVG próprias do GitHub, ex.: "./assets/"
+const SPRITE_BASE_URL = "";
 
 const AGENTS = [
-  { id: "renata",   name: "Renata",   role: "Coordenação Geral",   color: "#e6b86a", status: "Pronta" },
-  { id: "luciano",  name: "Luciano",  role: "Finanças & BPO",      color: "#7ec8b3", status: "Monitorando caixa" },
-  { id: "julia",    name: "Júlia",    role: "Alçadas & Margem",    color: "#f09c8a", status: "Revisando contratos" },
-  { id: "marcelly", name: "Marcelly", role: "Operações & Rotas",   color: "#b7a6f6", status: "Alinhando prazos" },
-  { id: "lucia",    name: "Lúcia",    role: "Conteúdo & Editorial",color: "#f3c88b", status: "Pauta NUMO" },
-  { id: "joao",     name: "João",     role: "Criação & Visual",    color: "#9fd89d", status: "Aguardando pauta" }
+  {
+    id: "renata", name: "Renata", role: "Coordenação Geral", color: "#e6b86a",
+    hair: "#322219", shirt: "#2f5d50", status: "Pronta",
+    deskPos: { x: 22, y: 31 }, meetPos: { x: 50, y: 24 }
+  },
+  {
+    id: "luciano", name: "Luciano", role: "Finanças & BPO", color: "#7ec8b3",
+    hair: "#1d1815", shirt: "#3d5a73", status: "Monitorando caixa",
+    deskPos: { x: 50, y: 31 }, meetPos: { x: 27, y: 42 }
+  },
+  {
+    id: "julia", name: "Júlia", role: "Alçadas & Margem", color: "#f09c8a",
+    hair: "#5a3424", shirt: "#8c4a3f", status: "Revisando contratos",
+    deskPos: { x: 78, y: 31 }, meetPos: { x: 73, y: 42 }
+  },
+  {
+    id: "marcelly", name: "Marcelly", role: "Operações & Rotas", color: "#b7a6f6",
+    hair: "#241b18", shirt: "#5b4b8a", status: "Alinhando prazos",
+    deskPos: { x: 22, y: 71 }, meetPos: { x: 27, y: 69 }
+  },
+  {
+    id: "lucia", name: "Lúcia", role: "Conteúdo & Editorial", color: "#f3c88b",
+    hair: "#7a492b", shirt: "#a87932", status: "Pauta NUMO",
+    deskPos: { x: 50, y: 71 }, meetPos: { x: 73, y: 69 }
+  },
+  {
+    id: "joao", name: "João", role: "Criação & Visual", color: "#9fd89d",
+    hair: "#191513", shirt: "#2f5d50", status: "Aguardando pauta",
+    deskPos: { x: 78, y: 71 }, meetPos: { x: 50, y: 83 }
+  }
 ];
 
 let approvals = [];
 let showBubbles = true;
+let viewMode = "mesas";
 let autoTimer = null;
 let activeAgentId = "renata";
+const agentBubbles = {};
+
+function avatarSvgDataUri(agent) {
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+      <rect width="80" height="80" fill="#231914"/>
+      <ellipse cx="40" cy="70" rx="24" ry="15" fill="${agent.shirt}"/>
+      <rect x="33" y="45" width="14" height="10" rx="5" fill="#d9a482"/>
+      <circle cx="40" cy="34" r="16" fill="#e2b08d"/>
+      <path d="M24 33 C24 16, 56 16, 56 33 C54 24, 26 24, 24 33 Z" fill="${agent.hair}"/>
+      <circle cx="34" cy="35" r="2.2" fill="#1e1510"/>
+      <circle cx="46" cy="35" r="2.2" fill="#1e1510"/>
+      <path d="M35 43 Q40 47 45 43" stroke="#7d4a3a" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </svg>
+  `.trim();
+  return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+}
+
+function getAvatarSrc(agent) {
+  if (SPRITE_BASE_URL) return `${SPRITE_BASE_URL}${agent.id}.png`;
+  return avatarSvgDataUri(agent);
+}
 
 function findAgentByAny(val) {
   const s = String(val || "").toLowerCase();
@@ -282,25 +448,49 @@ function logoutQG() {
 }
 
 function renderStage() {
-  const stage = document.getElementById("stage");
-  stage.innerHTML = AGENTS.map(a => `
-    <div class="desk ${a.id === activeAgentId ? "active" : ""}" id="desk-${a.id}">
-      <div class="desk-role">${a.role}</div>
-      <div class="desk-name" style="color:${a.color}">${a.name}</div>
-      <div class="desk-status" id="status-${a.id}">${a.status}</div>
-      <div class="bubble ${showBubbles ? "" : "hidden"}" id="bubble-${a.id}"></div>
-    </div>
-  `).join("");
+  const scene = document.getElementById("officeScene");
+  const layer = document.getElementById("agentsLayer");
+  scene.classList.toggle("meeting-mode", viewMode === "reuniao");
+
+  layer.innerHTML = AGENTS.map(a => {
+    const pos = viewMode === "reuniao" ? a.meetPos : a.deskPos;
+    const bubbleText = agentBubbles[a.id] || "";
+    const showB = showBubbles && Boolean(bubbleText);
+    return `
+      <div
+        class="agent-node ${a.id === activeAgentId ? "active" : ""}"
+        style="left:${pos.x}%;top:${pos.y}%;--agent-color:${a.color}"
+        onclick="focusAgent('${a.id}')"
+      >
+        <div class="speech-bubble ${showB ? "show" : ""}">${escapeHtml(bubbleText)}</div>
+        <div class="desk-station">
+          <div class="avatar-frame">
+            <img src="${getAvatarSrc(a)}" alt="${escapeHtml(a.name)}" onerror="this.src='${avatarSvgDataUri(a)}'" />
+          </div>
+          <div class="agent-name">${escapeHtml(a.name)}</div>
+          <div class="agent-role">${escapeHtml(a.role)}</div>
+          <div class="agent-tag" id="status-${a.id}">${escapeHtml(a.status)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function focusAgent(agentId) {
+  activeAgentId = agentId;
+  renderStage();
+  const input = document.getElementById("cmdInput");
+  const ag = findAgentByAny(agentId);
+  if (!input.value.trim()) {
+    input.value = `${ag.name}, `;
+  }
+  input.focus();
 }
 
 function setBubble(agentId, text) {
   activeAgentId = agentId;
+  agentBubbles[agentId] = String(text || "").slice(0, 95);
   renderStage();
-  const el = document.getElementById("bubble-" + agentId);
-  if (el && showBubbles && text) {
-    el.textContent = text;
-    el.classList.add("show");
-  }
 }
 
 function pushChat(who, color, text) {
@@ -334,8 +524,8 @@ function toggleBubbles() {
 }
 
 function setView(mode) {
-  const stage = document.getElementById("stage");
-  stage.style.gridTemplateColumns = mode === "reuniao" ? "repeat(2, 1fr)" : "repeat(3, 1fr)";
+  viewMode = mode === "reuniao" ? "reuniao" : "mesas";
+  renderStage();
 }
 
 function toggleAuto() {
@@ -412,6 +602,9 @@ function loadStateFromBackend() {
           const color = row.Origem === "Adaísa" ? "var(--gold)" : ag.color;
           pushChat(who, color, row.Mensagem || "");
         });
+        const last = data.logs[data.logs.length - 1];
+        const lastAgent = findAgentByAny(last.Agente || "renata");
+        setBubble(lastAgent.id, last.Mensagem || "Pronto.");
       }
       setSyncPill("Online · Sheets", "online");
     } else if (data && String(data.error || "").toLowerCase().includes("negado")) {
@@ -469,6 +662,10 @@ async function handleSend(e) {
 }
 
 async function sendQuick(text) {
+  if (text.toLowerCase().includes("reunião")) setView("reuniao");
+  if (text.toLowerCase().includes("café") || text.toLowerCase().includes("copa")) {
+    setBubble("renata", "Café liberado na copa!");
+  }
   pushChat("Adaísa → Renata", "var(--gold)", text);
   setBubble("renata", "Encaminhando...");
   try {
