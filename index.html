@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QG Operacional da Adaísa — Central de Agentes</title>
+  <style>
+    :root {
+      --bg: #0b0f14;
+      --panel: #121821;
+      --panel-2: #18202c;
+      --border: rgba(212, 175, 55, 0.24);
+      --gold: #d4af37;
+      --text: #eef2f7;
+      --muted: #9aa7b8;
+      --lucia: #b892e8;
+      --joao: #6ab4ff;
+      --marcelly: #ff8fb1;
+      --luciano: #8ccf7e;
+      --julia: #f5a65b;
+      --renata: #5ce1c6;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 12px var(--gold);
+    }
+
+    .modes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      transition: 0.15s ease;
+    }
+
+    button:hover { border-color: var(--gold); }
+    button.active {
+      background: var(--gold);
+      color: #111;
+      border-color: var(--gold);
+    }
+
+    .layout {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 14px;
+      padding: 14px;
+      max-width: 1600px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    @media (max-width: 1050px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #0f1722;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .stage-img {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    #agents-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .agent {
+      position: absolute;
+      z-index: var(--z, 10);
+      transform: translate(-50%, -100%);
+      transition: left 2.1s ease-in-out, top 2.1s ease-in-out;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .agent:hover { z-index: 60; }
+
+    .agent.talking img {
+      animation: bobTalk 0.9s ease-in-out infinite;
+    }
+
+    @keyframes bobTalk {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .agent img {
+      height: 116px;
+      max-height: 132px;
+      width: auto;
+      object-fit: contain;
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
+      user-select: none;
+    }
+
+    .agent-tag {
+      margin-top: 3px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(15, 21, 32, 0.92);
+      border: 1px solid var(--accent, var(--gold));
+      color: var(--accent, var(--gold));
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      margin-right: 4px;
+      background: #4ade80;
+    }
+
+    .status-dot.busy { background: #f59e0b; }
+    .status-dot.cafe { background: #38bdf8; }
+
+    .bubble {
+      position: absolute;
+      bottom: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-bottom: 10px;
+      min-width: 128px;
+      max-width: 195px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      background: rgba(15, 21, 32, 0.97);
+      border: 1.5px solid var(--accent, var(--gold));
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--text);
+      text-align: center;
+      white-space: normal;
+      z-index: 80;
+    }
+
+    .bubble::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 6px solid transparent;
+      border-top-color: var(--accent, var(--gold));
+    }
+
+    .bubble strong {
+      display: block;
+      font-size: 10px;
+      color: var(--accent, var(--gold));
+      margin-bottom: 2px;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 460px;
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tabs button {
+      border: 0;
+      border-radius: 0;
+      padding: 12px;
+      background: transparent;
+    }
+
+    .tabs button.active {
+      background: var(--panel-2);
+      color: var(--gold);
+      box-shadow: inset 0 -2px 0 var(--gold);
+    }
+
+    .tab-content {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .msg {
+      background: var(--panel-2);
+      border-left: 3px solid var(--accent, var(--gold));
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+
+    .msg .who {
+      font-weight: 700;
+      color: var(--accent, var(--gold));
+      font-size: 12px;
+      margin-bottom: 2px;
+    }
+
+    .approval {
+      background: var(--panel-2);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 10px;
+      font-size: 13px;
+    }
+
+    .approval-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .command-bar {
+      display: flex;
+      gap: 8px;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+
+    .command-bar input {
+      flex: 1;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>QG Operacional — Central de Agentes</span>
+    </div>
+    <div class="modes">
+      <button id="btn-autonomo" class="active" onclick="setMode('autonomo')">Rotina Autônoma</button>
+      <button id="btn-visao" onclick="setMode('visao')">Visão Geral (Mesas)</button>
+      <button id="btn-cafe" onclick="setMode('cafe')">Copa</button>
+      <button id="btn-baloes" class="active" onclick="toggleBubbles()">Balões: ON</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="stage-wrap" id="stage">
+      <img id="scene-img" class="stage-img" src="./escritorio_agentes.png" alt="Cenário do QG Operacional" />
+      <div id="agents-layer"></div>
+    </section>
+
+    <aside class="sidebar">
+      <div class="tabs">
+        <button id="tab-chat-btn" class="active" onclick="switchTab('chat')">Sala de Reunião</button>
+        <button id="tab-alcadas-btn" onclick="switchTab('alcadas')">Fila de Alçadas</button>
+      </div>
+      <div id="tab-chat" class="tab-content"></div>
+      <div id="tab-alcadas" class="tab-content hidden"></div>
+    </aside>
+  </main>
+
+  <form class="command-bar" onsubmit="sendCommand(event)">
+    <input id="cmd-input" type="text" placeholder="Ex.: 'Lucia falar com Marcelly', 'mandar João pro café' ou 'voltar todos'..." required />
+    <button type="submit" class="active">Enviar à Renata</button>
+  </form>
+
+  <script>
+    const SCENES = {
+      ocupado: "./escritorio_agentes.png",
+      vazio: "./escritorio_vazio.png",
+      copa: "./copa_vazia.png"
+    };
+
+    const COFFEE_SPOTS = [
+      { x: 24, y: 88 },
+      { x: 36, y: 92 },
+      { x: 48, y: 88 },
+      { x: 60, y: 92 },
+      { x: 72, y: 88 },
+      { x: 84, y: 92 }
+    ];
+
+    const AGENTS = [
+      {
+        id: "lucia", name: "Lúcia", role: "Conteúdo", color: "var(--lucia)",
+        station: { x: 20, y: 60 },
+        ask: "Marcelly, fechamos a pauta do carrossel?",
+        reply: "Tô fechando rota agora — 5 min e te chamo!",
+        quoteCafe: "Café duplo pra destravar a pauta."
+      },
+      {
+        id: "joao", name: "João", role: "Criação", color: "var(--joao)",
+        station: { x: 37, y: 56 },
+        ask: "Lú, subo o layout novo antes da revisão?",
+        reply: "Ocupado no render, mas já aprovo a grade.",
+        quoteCafe: "Pausa rápida pra arejar as ideias."
+      },
+      {
+        id: "marcelly", name: "Marcelly", role: "Operações & Rotas", color: "var(--marcelly)",
+        station: { x: 54, y: 54 },
+        ask: "Júlia, validou a margem da rota?",
+        reply: "Em análise de alçada — já te retorno.",
+        quoteCafe: "Um espresso antes da próxima saída."
+      },
+      {
+        id: "luciano", name: "Luciano", role: "Finanças & BPO", color: "var(--luciano)",
+        station: { x: 76, y: 74 },
+        ask: "Renata, o fluxo de caixa bateu com o DRE?",
+        reply: "Fechando conciliação, já libero o resumo.",
+        quoteCafe: "Esticando as pernas pós-fechamento."
+      },
+      {
+        id: "julia", name: "Júlia", role: "Alçadas & Margem", color: "var(--julia)",
+        station: { x: 55, y: 84 },
+        ask: "Luciano, alguma exceção acima da alçada?",
+        reply: "Só um ajuste pontual no contrato.",
+        quoteCafe: "Sem boleto na pausa do café."
+      },
+      {
+        id: "renata", name: "Renata", role: "Coordenação", color: "var(--renata)",
+        station: { x: 33, y: 86 },
+        ask: "Equipe, alinhamento rápido de prioridades?",
+        reply: "QGs sincronizados; sigo roteando.",
+        quoteCafe: "Copa liberada em turnos."
+      }
+    ];
+
+    const state = AGENTS.map((a, idx) => ({
+      ...a,
+      spot: COFFEE_SPOTS[idx],
+      status: "working", // working | walking | talking | cafe
+      x: a.station.x,
+      y: a.station.y,
+      bubble: "",
+      timers: []
+    }));
+
+    const approvals = [
+      { id: 1, title: "Aprovar orçamento da rota (Marcelly → Júlia)", status: "Pendente" },
+      { id: 2, title: "Liberar fechamento mensal BPO (Luciano → Renata)", status: "Pendente" }
+    ];
+
+    let mode = "autonomo";
+    let showBubbles = true;
+    let activeWalkers = 0;
+
+    function clearAgentTimers(ag) {
+      ag.timers.forEach(t => clearTimeout(t));
+      ag.timers = [];
+    }
+
+    function syncScene() {
+      const img = document.getElementById("scene-img");
+      const layer = document.getElementById("agents-layer");
+
+      if (mode === "cafe") {
+        img.src = SCENES.copa;
+        layer.style.display = "block";
+        return;
+      }
+
+      if (mode === "visao") {
+        img.src = SCENES.ocupado;
+        layer.style.display = "none";
+        return;
+      }
+
+      // Em rotina autônoma: mostra fundo estático quando todos estão nas mesas sem andar/conversar
+      const anyoneMoving = state.some(a => a.status === "walking" || a.status === "talking" || a.status === "cafe");
+      img.src = anyoneMoving ? SCENES.vazio : SCENES.ocupado;
+      layer.style.display = anyoneMoving ? "block" : "none";
+    }
+
+    function renderAgents() {
+      syncScene();
+      const layer = document.getElementById("agents-layer");
+      layer.innerHTML = state.map(ag => {
+        const dotClass = ag.status === "cafe" ? "cafe" : (ag.status === "working" ? "" : "busy");
+        const talkClass = ag.status === "talking" ? "talking" : "";
+        return `
+          <div class="agent ${talkClass}" id="agent-${ag.id}"
+               style="left:${ag.x}%;top:${ag.y}%;--accent:${ag.color};--z:${10 + Math.round(ag.y)}"
+               onclick="handleAgentClick('${ag.id}')">
+            ${showBubbles && ag.bubble ? `<div class="bubble"><strong>${ag.name}</strong>${ag.bubble}</div>` : ""}
+            <img src="./${ag.id}_em_pe_frente.png" alt="${ag.name}" />
+            <span class="agent-tag"><span class="status-dot ${dotClass}"></span>${ag.name}</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function pushChat(who, color, text) {
+      const el = document.getElementById("tab-chat");
+      el.innerHTML += `
+        <div class="msg" style="--accent:${color}">
+          <div class="who">${who}</div>
+          <div>${text}</div>
+        </div>
+      `;
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function freeSlotNear(target) {
+      const offsets = [
+        { dx: 8, dy: 2 },
+        { dx: -8, dy: 2 },
+        { dx: 5, dy: 7 },
+        { dx: -5, dy: 7 }
+      ];
+      for (const off of offsets) {
+        const x = Math.max(10, Math.min(90, target.x + off.dx));
+        const y = Math.max(45, Math.min(94, target.y + off.dy));
+        const occupied = state.some(a => a.id !== target.id && Math.hypot(a.x - x, a.y - y) < 6);
+        if (!occupied) return { x, y };
+      }
+      return null;
+    }
+
+    function walkAndTalk(visitorId, targetId) {
+      if (mode !== "autonomo") return;
+      const visitor = state.find(a => a.id === visitorId);
+      const target = state.find(a => a.id === targetId);
+      if (!visitor || !target || visitor.id === target.id) return;
+      if (visitor.status !== "working") return;
+
+      const slot = freeSlotNear(target);
+      if (!slot) {
+        sendToCafe(visitor, 11000);
+        return;
+      }
+
+      clearAgentTimers(visitor);
+      visitor.status = "walking";
+      visitor.x = slot.x;
+      visitor.y = slot.y;
+      visitor.bubble = `Indo falar com ${target.name}...`;
+      renderAgents();
+
+      const t1 = setTimeout(() => {
+        if (mode !== "autonomo") return;
+        visitor.status = "talking";
+        visitor.bubble = visitor.ask;
+        pushChat(visitor.name, visitor.color, `${visitor.ask} (em direção a ${target.name})`);
+        renderAgents();
+      }, 2200);
+
+      const t2 = setTimeout(() => {
+        if (mode !== "autonomo") return;
+        target.bubble = target.reply;
+        pushChat(target.name, target.color, target.reply);
+        renderAgents();
+      }, 4300);
+
+      const t3 = setTimeout(() => {
+        if (mode !== "autonomo") return;
+        visitor.bubble = "";
+        target.bubble = "";
+        visitor.status = "walking";
+        visitor.x = visitor.station.x;
+        visitor.y = visitor.station.y;
+        renderAgents();
+      }, 7800);
+
+      const t4 = setTimeout(() => {
+        visitor.status = "working";
+        visitor.bubble = "";
+        renderAgents();
+      }, 10100);
+
+      visitor.timers.push(t1, t2, t3, t4);
+    }
+
+    function sendToCafe(ag, stayMs = 12000) {
+      clearAgentTimers(ag);
+      ag.status = "cafe";
+      ag.x = ag.spot.x;
+      ag.y = ag.spot.y;
+      ag.bubble = ag.quoteCafe;
+      pushChat(ag.name, ag.color, "Foi para a copa fazer uma pausa.");
+      renderAgents();
+
+      const t1 = setTimeout(() => {
+        ag.bubble = "";
+        renderAgents();
+      }, 5000);
+
+      const t2 = setTimeout(() => {
+        if (mode !== "autonomo") return;
+        ag.status = "working";
+        ag.x = ag.station.x;
+        ag.y = ag.station.y;
+        renderAgents();
+      }, stayMs);
+
+      ag.timers.push(t1, t2);
+    }
+
+    function handleAgentClick(id) {
+      if (mode === "cafe") return;
+      const ag = state.find(a => a.id === id);
+      if (!ag) return;
+      if (ag.status === "cafe") {
+        clearAgentTimers(ag);
+        ag.status = "working";
+        ag.x = ag.station.x;
+        ag.y = ag.station.y;
+        ag.bubble = "";
+        renderAgents();
+        return;
+      }
+      const others = state.filter(a => a.id !== id && a.status !== "cafe");
+      const target = others[Math.floor(Math.random() * others.length)];
+      if (target) walkAndTalk(id, target.id);
+    }
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      ["autonomo", "visao", "cafe"].forEach(m => {
+        document.getElementById("btn-" + m).classList.toggle("active", m === nextMode);
+      });
+
+      state.forEach((ag, idx) => {
+        clearAgentTimers(ag);
+        ag.bubble = "";
+        if (nextMode === "cafe") {
+          ag.status = "cafe";
+          ag.x = ag.spot.x;
+          ag.y = ag.spot.y;
+          ag.bubble = idx % 2 === 0 ? ag.quoteCafe : "";
+        } else {
+          ag.status = "working";
+          ag.x = ag.station.x;
+          ag.y = ag.station.y;
+        }
+      });
+
+      renderAgents();
+    }
+
+    function toggleBubbles() {
+      showBubbles = !showBubbles;
+      const btn = document.getElementById("btn-baloes");
+      btn.textContent = showBubbles ? "Balões: ON" : "Balões: OFF";
+      btn.classList.toggle("active", showBubbles);
+      renderAgents();
+    }
+
+    function renderApprovals() {
+      const el = document.getElementById("tab-alcadas");
+      el.innerHTML = approvals.map(a => `
+        <div class="approval">
+          <div><strong>${a.title}</strong></div>
+          <div style="color:var(--muted);font-size:12px;margin-top:4px;">Status: ${a.status}</div>
+          ${a.status === "Pendente" ? `
+            <div class="approval-actions">
+              <button class="active" onclick="decide(${a.id}, 'Aprovado')">Aprovar</button>
+              <button onclick="decide(${a.id}, 'Ajustar')">Solicitar ajuste</button>
+            </div>
+          ` : ""}
+        </div>
+      `).join("");
+    }
+
+    function decide(id, status) {
+      const item = approvals.find(a => a.id === id);
+      if (item) item.status = status;
+      renderApprovals();
+    }
+
+    function switchTab(tab) {
+      const isChat = tab === "chat";
+      document.getElementById("tab-chat").classList.toggle("hidden", !isChat);
+      document.getElementById("tab-alcadas").classList.toggle("hidden", isChat);
+      document.getElementById("tab-chat-btn").classList.toggle("active", isChat);
+      document.getElementById("tab-alcadas-btn").classList.toggle("active", !isChat);
+    }
+
+    function normalize(str) {
+      return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    function sendCommand(e) {
+      e.preventDefault();
+      const input = document.getElementById("cmd-input");
+      const text = input.value.trim();
+      if (!text) return;
+      pushChat("Adaísa → Renata", "var(--gold)", text);
+
+      const lower = normalize(text);
+      const mentioned = state.filter(a => lower.includes(a.id) || lower.includes(normalize(a.name)));
+
+      if (lower.includes("voltar") || lower.includes("mesas")) {
+        setMode("autonomo");
+        pushChat("Renata", "var(--renata)", "Equipe retornando às estações.");
+      } else if (lower.includes("caf") && mentioned.length >= 1) {
+        if (mode !== "autonomo") setMode("autonomo");
+        sendToCafe(mentioned[0], 14000);
+      } else if (mentioned.length >= 2) {
+        if (mode !== "autonomo") setMode("autonomo");
+        walkAndTalk(mentioned[0].id, mentioned[1].id);
+      } else {
+        pushChat("Renata", "var(--renata)", "Comando recebido e distribuído no QG.");
+      }
+
+      input.value = "";
+      switchTab("chat");
+    }
+
+    setInterval(() => {
+      if (mode !== "autonomo") return;
+      const working = state.filter(a => a.status === "working");
+      if (working.length < 2) return;
+      const visitor = working[Math.floor(Math.random() * working.length)];
+      if (Math.random() < 0.35) {
+        sendToCafe(visitor, 12000);
+      } else {
+        const others = working.filter(a => a.id !== visitor.id);
+        const target = others[Math.floor(Math.random() * others.length)];
+        walkAndTalk(visitor.id, target.id);
+      }
+    }, 12000);
+
+    pushChat("Renata", "var(--renata)", "QG recriado do zero: sem duplicação, sem recorte de mesa e com caminhada entre agentes.");
+    renderAgents();
+    renderApprovals();
+  </script>
+</body>
+</html>
