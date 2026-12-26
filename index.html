@@ -1,1174 +1,494 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QG Operacional da Adaísa — Central de Agentes</title>
-  <style>
-    :root {
-      --bg: #0b0f14;
-      --panel: #121821;
-      --panel-2: #18202c;
-      --border: rgba(212, 175, 55, 0.24);
-      --gold: #d4af37;
-      --text: #eef2f7;
-      --muted: #9aa7b8;
-      --lucia: #b892e8;
-      --joao: #6ab4ff;
-      --marcelly: #ff8fb1;
-      --luciano: #8ccf7e;
-      --julia: #f5a65b;
-      --renata: #5ce1c6;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-    }
-
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 18px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      letter-spacing: 0.3px;
-    }
-
-    .brand-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--gold);
-      box-shadow: 0 0 12px var(--gold);
-    }
-
-    .sync-pill {
-      font-size: 11px;
-      font-weight: 600;
-      padding: 3px 9px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      background: var(--panel-2);
-    }
-
-    .sync-pill.online {
-      color: #4ade80;
-      border-color: rgba(74, 222, 128, 0.4);
-    }
-
-    .sync-pill.error {
-      color: #f87171;
-      border-color: rgba(248, 113, 113, 0.4);
-    }
-
-    .modes {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    button {
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      color: var(--text);
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      transition: 0.15s ease;
-    }
-
-    button:hover { border-color: var(--gold); }
-    button:disabled { opacity: 0.6; cursor: not-allowed; }
-    button.active {
-      background: var(--gold);
-      color: #111;
-      border-color: var(--gold);
-    }
-
-    .layout {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 340px;
-      gap: 14px;
-      padding: 14px;
-      max-width: 1600px;
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    @media (max-width: 1050px) {
-      .layout { grid-template-columns: 1fr; }
-    }
-
-    .stage-wrap {
-      position: relative;
-      container-type: inline-size;
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      background: #0f1722;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-    }
-
-    .stage-img {
-      position: relative;
-      z-index: 1;
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    #agents-layer,
-    #desk-badges-layer,
-    #meeting-layer {
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-    }
-
-    #desk-badges-layer { z-index: 6; }
-    #agents-layer { z-index: 10; }
-    #meeting-layer { z-index: 25; }
-
-    .desk-inactive-badge {
-      position: absolute;
-      transform: translate(-50%, -50%);
-      padding: 3px 9px;
-      border-radius: 999px;
-      font-size: 10px;
-      font-weight: 700;
-      background: rgba(15, 21, 32, 0.84);
-      border: 1px dashed rgba(56, 189, 248, 0.7);
-      color: #7dd3fc;
-      white-space: nowrap;
-      opacity: 0.92;
-    }
-
-    .agent {
-      position: absolute;
-      z-index: var(--z, 10);
-      transform: translate(-50%, -100%) scale(var(--scale, 1));
-      transform-origin: bottom center;
-      transition: left 2.2s ease-in-out, top 2.2s ease-in-out, transform 0.35s ease;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      pointer-events: auto;
-      cursor: pointer;
-    }
-
-    .agent:hover { z-index: 60; }
-
-    .agent.talking img {
-      animation: bobTalk 0.9s ease-in-out infinite;
-    }
-
-    @keyframes bobTalk {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-4px); }
-    }
-
-    .agent img {
-      height: clamp(160px, 23cqw, 250px);
-      width: auto;
-      object-fit: contain;
-      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65));
-      user-select: none;
-    }
-
-    .stage-wrap.scene-copa .agent img {
-      height: clamp(180px, 26cqw, 285px);
-    }
-
-    .stage-wrap.scene-copa .agent.seated-sofa img {
-      height: clamp(175px, 24.5cqw, 268px);
-    }
-
-    .stage-wrap.scene-reuniao .agent img {
-      height: clamp(128px, 17cqw, 190px);
-    }
-
-    .agent-tag {
-      margin-top: 3px;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-      background: rgba(15, 21, 32, 0.94);
-      border: 1px solid var(--accent, var(--gold));
-      color: var(--accent, var(--gold));
-      white-space: nowrap;
-    }
-
-    .status-dot {
-      display: inline-block;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      margin-right: 4px;
-      background: #4ade80;
-    }
-
-    .status-dot.busy { background: #f59e0b; }
-    .status-dot.cafe { background: #38bdf8; }
-
-    .bubble {
-      position: absolute;
-      bottom: 100%;
-      left: 50%;
-      transform: translateX(-50%);
-      margin-bottom: 10px;
-      min-width: 130px;
-      max-width: min(205px, 28cqw);
-      padding: 6px 10px;
-      border-radius: 10px;
-      background: rgba(15, 21, 32, 0.97);
-      border: 1.5px solid var(--accent, var(--gold));
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
-      font-size: 11px;
-      line-height: 1.3;
-      color: var(--text);
-      text-align: center;
-      white-space: normal;
-      z-index: 80;
-    }
-
-    .bubble::after {
-      content: "";
-      position: absolute;
-      top: 100%;
-      left: 50%;
-      transform: translateX(-50%);
-      border: 6px solid transparent;
-      border-top-color: var(--accent, var(--gold));
-    }
-
-    .bubble strong {
-      display: block;
-      font-size: 10px;
-      color: var(--accent, var(--gold));
-      margin-bottom: 2px;
-    }
-
-    .meeting-banner {
-      position: absolute;
-      left: 50%;
-      bottom: 14px;
-      transform: translateX(-50%);
-      width: min(88%, 560px);
-      padding: 9px 14px;
-      border-radius: 12px;
-      background: rgba(15, 21, 32, 0.94);
-      border: 1.5px solid var(--border);
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
-      font-size: 12.5px;
-      line-height: 1.35;
-      text-align: center;
-      pointer-events: auto;
-      z-index: 80;
-    }
-
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      overflow: hidden;
-      min-height: 460px;
-    }
-
-    .tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .tabs button {
-      border: 0;
-      border-radius: 0;
-      padding: 12px;
-      background: transparent;
-    }
-
-    .tabs button.active {
-      background: var(--panel-2);
-      color: var(--gold);
-      box-shadow: inset 0 -2px 0 var(--gold);
-    }
-
-    .tab-content {
-      flex: 1;
-      padding: 12px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .msg {
-      background: var(--panel-2);
-      border-left: 3px solid var(--accent, var(--gold));
-      padding: 9px 11px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-
-    .msg .who {
-      font-weight: 700;
-      color: var(--accent, var(--gold));
-      font-size: 12px;
-      margin-bottom: 2px;
-    }
-
-    .approval {
-      background: var(--panel-2);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 10px;
-      padding: 10px;
-      font-size: 13px;
-    }
-
-    .approval-actions {
-      display: flex;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .command-bar {
-      display: flex;
-      gap: 8px;
-      padding: 12px 18px;
-      background: var(--panel);
-      border-top: 1px solid var(--border);
-    }
-
-    .command-bar input {
-      flex: 1;
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 14px;
-    }
-
-    .hidden { display: none; }
-  </style>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>QG Operacional — Central de Agentes</title>
+<style>
+  :root {
+    --bg: #14100d;
+    --panel: #1d1612;
+    --panel-2: #261d18;
+    --border: #3d2d23;
+    --text: #f5efe8;
+    --muted: #b8a89a;
+    --coffee: #322219;
+    --gold: #c8a45d;
+    --green: #2f5d50;
+    --ok: #3ca370;
+    --err: #d45d52;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Inter, system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .pill {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+  .pill.online { border-color: var(--ok); color: #8be0b5; }
+  .pill.error { border-color: var(--err); color: #f3a199; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  button:hover { border-color: var(--gold); }
+  button.primary {
+    background: var(--gold);
+    color: var(--coffee);
+    border-color: var(--gold);
+  }
+  .layout {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    min-height: 0;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .stage-wrap {
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .stage {
+    position: relative;
+    background: linear-gradient(160deg, #271c16 0%, #19130f 100%);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    min-height: 360px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    align-content: start;
+  }
+  .desk {
+    background: rgba(50, 34, 25, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    position: relative;
+  }
+  .desk.active { border-color: var(--gold); box-shadow: 0 0 0 1px rgba(200,164,93,0.35); }
+  .desk-role { font-size: 11px; color: var(--muted); }
+  .desk-name { font-size: 15px; font-weight: 700; margin: 2px 0 6px; }
+  .desk-status { font-size: 11px; color: #9fd8c4; }
+  .bubble {
+    margin-top: 8px;
+    background: #f5efe8;
+    color: #211712;
+    border-radius: 10px;
+    padding: 7px 9px;
+    font-size: 12px;
+    line-height: 1.35;
+    display: none;
+  }
+  .bubble.show { display: block; }
+  .sidebar {
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    min-height: 420px;
+  }
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1;
+    border: 0;
+    border-radius: 0;
+    padding: 11px;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    border-bottom-color: var(--gold);
+    color: var(--gold);
+  }
+  .panel-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .msg {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-size: 13px;
+    line-height: 1.4;
+  }
+  .msg-who { font-size: 11px; font-weight: 700; margin-bottom: 3px; }
+  .alcada-card {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .alcada-actions { display: flex; gap: 6px; }
+  .composer {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+    background: var(--panel);
+  }
+  input {
+    flex: 1;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+  .hidden { display: none !important; }
+</style>
 </head>
 <body>
-  <header>
-    <div class="brand">
-      <span class="brand-dot"></span>
-      <span>QG Operacional — Central de Agentes</span>
-      <span id="sync-status" class="sync-pill">Bloqueado</span>
+<header>
+  <div class="brand">
+    <span>QG Operacional — Central de Agentes</span>
+    <span id="syncPill" class="pill error">Offline local</span>
+  </div>
+  <div class="toolbar">
+    <button id="btnAuto" onclick="toggleAuto()">Rotina Autônoma: OFF</button>
+    <button onclick="setView('mesas')">Visão Geral (Mesas)</button>
+    <button onclick="setView('reuniao')">Reunião</button>
+    <button onclick="sendQuick('Renata, convoque reunião rápida de alinhamento da equipe.')">Convocar Reunião</button>
+    <button onclick="sendQuick('Renata, liberar café na copa para a equipe.')">Copa</button>
+    <button id="btnBubbles" onclick="toggleBubbles()">Balões: ON</button>
+    <button class="primary" onclick="loadStateFromBackend()">↻ Sync</button>
+    <button onclick="logoutQG()">🔒 Sair</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="stage-wrap">
+    <div id="stage" class="stage"></div>
+  </div>
+  <aside class="sidebar">
+    <div class="tabs">
+      <button id="tabBtnChat" class="tab active" onclick="switchTab('chat')">Sala de Reunião</button>
+      <button id="tabBtnAlc" class="tab" onclick="switchTab('alcadas')">Fila de Alçadas</button>
     </div>
-    <div class="modes">
-      <button id="btn-autonomo" class="active" onclick="setMode('autonomo')">Rotina Autônoma</button>
-      <button id="btn-visao" onclick="setMode('visao')">Visão Geral (Mesas)</button>
-      <button id="btn-reuniao" onclick="setMode('reuniao')">Reunião</button>
-      <button id="btn-convocar" onclick="summonMeeting()">Convocar Reunião</button>
-      <button id="btn-cafe" onclick="setMode('cafe')">Copa</button>
-      <button id="btn-fundo" onclick="toggleBgMode()">Fundo: Auto</button>
-      <button id="btn-baloes" class="active" onclick="toggleBubbles()">Balões: ON</button>
-      <button onclick="loadStateFromBackend()">↻ Sync</button>
-      <button onclick="lockQG(true)" title="Limpar senha e bloquear">🔒 Sair</button>
+    <div id="tab-chat" class="panel-body"></div>
+    <div id="tab-alcadas" class="panel-body hidden"></div>
+    <form class="composer" onsubmit="handleSend(event)">
+      <input id="cmdInput" placeholder="Ex.: Luciano, resuma os extratos da pasta QG." autocomplete="off" />
+      <button class="primary" type="submit">Enviar</button>
+    </form>
+  </aside>
+</div>
+
+<script>
+const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzWovgq4dqe5nXhPPI5I9AhvR6JZqkfT1NiGamHyJYv0cACxK2D1PCFFtV70GWh1IXi6g/exec";
+const STORAGE_KEY = "qg_numo_token_v1";
+
+const AGENTS = [
+  { id: "renata",   name: "Renata",   role: "Coordenação Geral",   color: "#e6b86a", status: "Pronta" },
+  { id: "luciano",  name: "Luciano",  role: "Finanças & BPO",      color: "#7ec8b3", status: "Monitorando caixa" },
+  { id: "julia",    name: "Júlia",    role: "Alçadas & Margem",    color: "#f09c8a", status: "Revisando contratos" },
+  { id: "marcelly", name: "Marcelly", role: "Operações & Rotas",   color: "#b7a6f6", status: "Alinhando prazos" },
+  { id: "lucia",    name: "Lúcia",    role: "Conteúdo & Editorial",color: "#f3c88b", status: "Pauta NUMO" },
+  { id: "joao",     name: "João",     role: "Criação & Visual",    color: "#9fd89d", status: "Aguardando pauta" }
+];
+
+let approvals = [];
+let showBubbles = true;
+let autoTimer = null;
+let activeAgentId = "renata";
+
+function findAgentByAny(val) {
+  const s = String(val || "").toLowerCase();
+  return AGENTS.find(a => a.id === s || a.name.toLowerCase() === s) || AGENTS[0];
+}
+
+function setSyncPill(label, mode) {
+  const el = document.getElementById("syncPill");
+  el.textContent = label;
+  el.className = "pill";
+  if (mode === "online") el.classList.add("online");
+  if (mode === "error") el.classList.add("error");
+}
+
+function ensureToken() {
+  let token = sessionStorage.getItem(STORAGE_KEY) || "";
+  if (!token) {
+    token = (prompt("Digite a senha do QG Operacional (QG_SENHA):") || "").trim();
+    if (token) sessionStorage.setItem(STORAGE_KEY, token);
+  }
+  return token;
+}
+
+function lockQG() {
+  sessionStorage.removeItem(STORAGE_KEY);
+  setSyncPill("Offline local", "error");
+}
+
+function logoutQG() {
+  lockQG();
+  pushChat("Sistema", "var(--muted)", "Sessão encerrada. Clique em ↻ Sync para entrar novamente.");
+}
+
+function renderStage() {
+  const stage = document.getElementById("stage");
+  stage.innerHTML = AGENTS.map(a => `
+    <div class="desk ${a.id === activeAgentId ? "active" : ""}" id="desk-${a.id}">
+      <div class="desk-role">${a.role}</div>
+      <div class="desk-name" style="color:${a.color}">${a.name}</div>
+      <div class="desk-status" id="status-${a.id}">${a.status}</div>
+      <div class="bubble ${showBubbles ? "" : "hidden"}" id="bubble-${a.id}"></div>
     </div>
-  </header>
-
-  <main class="layout">
-    <section class="stage-wrap" id="stage">
-      <img id="scene-img" class="stage-img" src="./escritorio_agentes.png" alt="Cenário do QG Operacional" />
-      <div id="desk-badges-layer"></div>
-      <div id="agents-layer"></div>
-      <div id="meeting-layer" class="hidden"></div>
-    </section>
-
-    <aside class="sidebar">
-      <div class="tabs">
-        <button id="tab-chat-btn" class="active" onclick="switchTab('chat')">Sala de Reunião</button>
-        <button id="tab-alcadas-btn" onclick="switchTab('alcadas')">Fila de Alçadas</button>
-      </div>
-      <div id="tab-chat" class="tab-content"></div>
-      <div id="tab-alcadas" class="tab-content hidden"></div>
-    </aside>
-  </main>
-
-  <form class="command-bar" onsubmit="sendCommand(event)">
-    <input id="cmd-input" type="text" placeholder="Ex.: 'convocar reuniao', 'Luciano, como está o DRE?', 'criar alçada de desconto'..." required />
-    <button id="cmd-btn" type="submit" class="active">Enviar à Renata</button>
-  </form>
-
-  <script>
-    const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzWovgq4dqe5nXhPPI5I9AhvR6JZqkfT1NiGamHyJYv0cACxK2D1PCFFtV70GWh1IXi6g/exec";
-    const MAX_CAFE_OCCUPANTS = 4;
-
-    let qgToken = sessionStorage.getItem("qg_token") || "";
-
-    function ensureToken() {
-      if (!qgToken) {
-        qgToken = (prompt("Digite a senha do QG Operacional:") || "").trim();
-        if (qgToken) sessionStorage.setItem("qg_token", qgToken);
-      }
-      return qgToken;
-    }
-
-    function lockQG(manual = false) {
-      qgToken = "";
-      sessionStorage.removeItem("qg_token");
-      setSyncPill("Bloqueado · Senha", "error");
-      if (manual) {
-        pushChat("Sistema", "var(--muted)", "QG bloqueado. Clique em ↻ Sync ou envie um comando para digitar a senha novamente.");
-      }
-    }
-
-    const SCENES = {
-      ocupado: "./escritorio_agentes.png",
-      vazio: "./escritorio_vazio.png",
-      copa: "./copa_vazia_sofa.png",
-      reuniaoVazia: "./reuniao_vazia.png"
-    };
-
-    const COFFEE_SPOTS = {
-      joao:     { x: 18, y: 75, scale: 1.06, seatedOnSofa: true },
-      marcelly: { x: 29, y: 75, scale: 1.08, seatedOnSofa: true },
-      julia:    { x: 40, y: 75, scale: 1.06, seatedOnSofa: true },
-      lucia:    { x: 64, y: 90, scale: 1.02, seatedOnSofa: false },
-      luciano:  { x: 75, y: 95, scale: 1.06, seatedOnSofa: false },
-      renata:   { x: 85, y: 91, scale: 1.02, seatedOnSofa: false }
-    };
-
-    const MEETING_SEATS = {
-      joao:     { x: 24, y: 66, scale: 0.92, line: "Subi o layout base — foco na leitura do gráfico." },
-      lucia:    { x: 41, y: 58, scale: 0.88, line: "Pauta fechada em 8 slides, sem excesso." },
-      marcelly: { x: 58, y: 57, scale: 0.88, line: "Rotas e prazos alinhados com a operação." },
-      luciano:  { x: 76, y: 65, scale: 0.92, line: "Margem e fluxo de caixa validados no DRE." },
-      renata:   { x: 35, y: 92, scale: 1.02, line: "Registrando decisões e próximas alçadas." },
-      julia:    { x: 67, y: 88, scale: 1.0,  line: "Aprovado dentro da alçada prevista." }
-    };
-
-    const AGENTS = [
-      {
-        id: "lucia", name: "Lúcia", role: "Conteúdo", color: "var(--lucia)",
-        station: { x: 22, y: 66 },
-        ask: "Marcelly, fechamos a pauta do carrossel?",
-        reply: "Tô fechando rota agora — já te chamo!",
-        quoteCafe: "Café duplo pra destravar a pauta.",
-        skipReason: "Vou passar o café agora — fechando pauta do carrossel."
-      },
-      {
-        id: "joao", name: "João", role: "Criação", color: "var(--joao)",
-        station: { x: 39, y: 64 },
-        ask: "Lú, subo o layout novo antes da revisão?",
-        reply: "Ocupado no render, mas já aprovo a grade.",
-        quoteCafe: "Sentado no sofá pra arejar as ideias.",
-        skipReason: "Fico na mesa — render em andamento."
-      },
-      {
-        id: "marcelly", name: "Marcelly", role: "Operações & Rotas", color: "var(--marcelly)",
-        station: { x: 56, y: 62 },
-        ask: "Júlia, validou a margem da rota?",
-        reply: "Em análise de alçada — já te retorno.",
-        quoteCafe: "Um espresso no sofá antes da saída.",
-        skipReason: "Vou ficar — aguardando retorno de rota."
-      },
-      {
-        id: "luciano", name: "Luciano", role: "Finanças & BPO", color: "var(--luciano)",
-        station: { x: 75, y: 78 },
-        ask: "Renata, o fluxo de caixa bateu com o DRE?",
-        reply: "Fechando conciliação, já libero o resumo.",
-        quoteCafe: "Esticando as pernas pós-fechamento.",
-        skipReason: "Vou passar — fechando o DRE."
-      },
-      {
-        id: "julia", name: "Júlia", role: "Alçadas & Margem", color: "var(--julia)",
-        station: { x: 54, y: 88 },
-        ask: "Luciano, alguma exceção acima da alçada?",
-        reply: "Só um ajuste pontual no contrato.",
-        quoteCafe: "Pausa sentada, sem boleto.",
-        skipReason: "Fico na estação — revisando alçadas."
-      },
-      {
-        id: "renata", name: "Renata", role: "Coordenação", color: "var(--renata)",
-        station: { x: 33, y: 90 },
-        ask: "Equipe, alinhamento rápido de prioridades?",
-        reply: "QGs sincronizados; sigo roteando.",
-        quoteCafe: "Copa liberada em turnos.",
-        skipReason: "Fico coordenando o QG por enquanto."
-      }
-    ];
-
-    const state = AGENTS.map(a => ({
-      ...a,
-      spot: COFFEE_SPOTS[a.id],
-      status: "working",
-      deskActive: true,
-      cafeDecision: "auto",
-      x: a.station.x,
-      y: a.station.y,
-      bubble: "",
-      timers: []
-    }));
-
-    let approvals = [];
-    let mode = "autonomo";
-    let bgMode = "auto";
-    let showBubbles = true;
-    let activeInteraction = false;
-    let meetingSpeakerIdx = 0;
-    let meetingTimer = null;
-
-    function setSyncPill(text, cls = "") {
-      const el = document.getElementById("sync-status");
-      if (!el) return;
-      el.textContent = text;
-      el.className = `sync-pill ${cls}`.trim();
-    }
-
-    function normalize(str) {
-      return String(str || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-    }
-
-    function findAgentByAny(nameOrId) {
-      const n = normalize(nameOrId);
-      return state.find(a => a.id === n || normalize(a.name) === n) || state.find(a => a.id === "renata");
-    }
-
-    async function postToBackend(payload) {
-      const res = await fetch(WEB_APP_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return res.json();
-    }
-
-    async function loadStateFromBackend() {
-      const token = ensureToken();
-      if (!token) {
-        lockQG();
-        return;
-      }
-
-      setSyncPill("Sincronizando...");
-      try {
-        const res = await fetch(`${WEB_APP_URL}?action=state&token=${encodeURIComponent(token)}`);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-        if (data && data.ok) {
-          if (Array.isArray(data.alcadas)) {
-            approvals = data.alcadas;
-            renderApprovals();
-          }
-          if (Array.isArray(data.logs) && data.logs.length) {
-            const chatEl = document.getElementById("tab-chat");
-            chatEl.innerHTML = "";
-            data.logs.slice(-20).forEach(row => {
-              const ag = findAgentByAny(row.Agente || "renata");
-              const who = row.Origem === "Adaísa" ? "Adaísa → Renata" : ag.name;
-              const color = row.Origem === "Adaísa" ? "var(--gold)" : ag.color;
-              pushChat(who, color, row.Mensagem || "");
-            });
-          }
-          setSyncPill("Online · Sheets", "online");
-        } else {
-          if (data && String(data.error || "").toLowerCase().includes("negado")) {
-            lockQG();
-            pushChat("Sistema", "var(--muted)", "Senha incorreta. Clique em ↻ Sync para tentar novamente.");
-          } else {
-            setSyncPill("Erro no sync", "error");
-          }
-        }
-      } catch (err) {
-        setSyncPill("Offline local", "error");
-      }
-    }
-
-    function clearAgentTimers(ag) {
-      ag.timers.forEach(t => clearTimeout(t));
-      ag.timers = [];
-    }
-
-    function getAgentSprite(ag) {
-      if (mode === "cafe" || ag.status === "cafe") {
-        return `./${ag.id}_cafe.png`;
-      }
-      return `./${ag.id}_em_pe_frente.png`;
-    }
-
-    function renderMeetingBanner() {
-      const layer = document.getElementById("meeting-layer");
-      const attendees = state.filter(a => a.status === "meeting");
-      if (mode !== "reuniao" || !showBubbles) {
-        layer.classList.add("hidden");
-        layer.innerHTML = "";
-        return;
-      }
-
-      layer.classList.remove("hidden");
-      if (!attendees.length) {
-        layer.innerHTML = `
-          <div class="meeting-banner">
-            <strong>Sala de Reunião vazia</strong> — Nenhum agente decidiu se reunir agora.
-            <button style="margin-left:8px;padding:4px 10px;font-size:12px;" onclick="summonMeeting()">Convocar equipe</button>
-          </div>
-        `;
-        return;
-      }
-
-      const speaker = attendees[meetingSpeakerIdx % attendees.length];
-      const line = MEETING_SEATS[speaker.id]?.line || "Em pauta.";
-      layer.innerHTML = `
-        <div class="meeting-banner" style="border-color:${speaker.color}" onclick="nextMeetingSpeaker()">
-          <strong style="color:${speaker.color}">${speaker.name} · ${speaker.role}</strong>
-          ${line}
-        </div>
-      `;
-    }
-
-    function nextMeetingSpeaker() {
-      const attendees = state.filter(a => a.status === "meeting");
-      if (!attendees.length) return;
-      meetingSpeakerIdx = (meetingSpeakerIdx + 1) % attendees.length;
-      const ag = attendees[meetingSpeakerIdx];
-      pushChat(ag.name, ag.color, MEETING_SEATS[ag.id]?.line || "Atualizando pauta.");
-      renderAgents();
-    }
-
-    function renderDeskBadges(someoneInCafe) {
-      const layer = document.getElementById("desk-badges-layer");
-      if (mode === "cafe" || mode === "reuniao" || mode === "visao" || !someoneInCafe) {
-        layer.innerHTML = "";
-        return;
-      }
-
-      const absent = state.filter(a => !a.deskActive);
-      layer.innerHTML = absent.map(ag => `
-        <div class="desk-inactive-badge" style="left:${ag.station.x}%;top:${ag.station.y - 10}%">
-          ${ag.name}: Ausente · Copa
-        </div>
-      `).join("");
-    }
-
-    function syncScene() {
-      const stage = document.getElementById("stage");
-      const img = document.getElementById("scene-img");
-      const layer = document.getElementById("agents-layer");
-      const meetingLayer = document.getElementById("meeting-layer");
-      const someoneInCafe = state.some(a => a.status === "cafe");
-
-      stage.classList.toggle("scene-copa", mode === "cafe");
-      stage.classList.toggle("scene-reuniao", mode === "reuniao");
-
-      if (mode === "reuniao") {
-        img.src = SCENES.reuniaoVazia;
-        layer.style.display = "block";
-        renderDeskBadges(false);
-        renderMeetingBanner();
-        return;
-      }
-
-      meetingLayer.classList.add("hidden");
-
-      if (mode === "cafe") {
-        img.src = SCENES.copa;
-        layer.style.display = "block";
-        renderDeskBadges(false);
-        return;
-      }
-
-      if (mode === "visao") {
-        img.src = SCENES.ocupado;
-        layer.style.display = "none";
-        renderDeskBadges(false);
-        return;
-      }
-
-      const hasActive = state.some(a => a.status !== "working");
-      if (bgMode === "vazio" || someoneInCafe) {
-        img.src = SCENES.vazio;
-        layer.style.display = "block";
-      } else {
-        img.src = SCENES.ocupado;
-        layer.style.display = hasActive ? "block" : "none";
-      }
-
-      renderDeskBadges(someoneInCafe);
-    }
-
-    function renderAgents() {
-      syncScene();
-      const layer = document.getElementById("agents-layer");
-
-      if (mode === "reuniao") {
-        const attendees = state.filter(a => a.status === "meeting");
-        if (!attendees.length) {
-          layer.innerHTML = "";
-          return;
-        }
-        const speaker = attendees[meetingSpeakerIdx % attendees.length];
-        layer.innerHTML = attendees.map(ag => {
-          const seat = MEETING_SEATS[ag.id];
-          const isSpeaker = ag.id === speaker.id;
-          return `
-            <div class="agent ${isSpeaker ? "talking" : ""}" id="agent-${ag.id}"
-                 style="left:${seat.x}%;top:${seat.y}%;--scale:${seat.scale};--accent:${ag.color};--z:${10 + Math.round(seat.y)}"
-                 onclick="nextMeetingSpeaker()">
-              ${showBubbles && isSpeaker ? `<div class="bubble"><strong>${ag.name}</strong>${seat.line}</div>` : ""}
-              <img src="./${ag.id}_em_pe_frente.png" alt="${ag.name}" />
-              <span class="agent-tag"><span class="status-dot busy"></span>${ag.name}</span>
-            </div>
-          `;
-        }).join("");
-        return;
-      }
-
-      const someoneInCafe = state.some(a => a.status === "cafe");
-      const visibleAgents = mode === "cafe"
-        ? state.filter(ag => ag.status === "cafe")
-        : state.filter(ag => ag.status !== "cafe" && (bgMode === "vazio" || someoneInCafe || ag.status !== "working"));
-
-      layer.innerHTML = visibleAgents.map(ag => {
-        const dotClass = ag.status === "cafe" ? "cafe" : (ag.status === "working" ? "" : "busy");
-        const talkClass = ag.status === "talking" ? "talking" : "";
-        const seatedClass = (mode === "cafe" && ag.spot.seatedOnSofa) ? "seated-sofa" : "";
-        const scale = mode === "cafe" ? ag.spot.scale : (0.88 + (ag.y - 60) * 0.005);
-        const sprite = getAgentSprite(ag);
-        return `
-          <div class="agent ${talkClass} ${seatedClass}" id="agent-${ag.id}"
-               style="left:${ag.x}%;top:${ag.y}%;--scale:${scale.toFixed(2)};--accent:${ag.color};--z:${10 + Math.round(ag.y)}"
-               onclick="handleAgentClick('${ag.id}')">
-            ${showBubbles && ag.bubble ? `<div class="bubble"><strong>${ag.name}</strong>${ag.bubble}</div>` : ""}
-            <img src="${sprite}" alt="${ag.name}" onerror="this.onerror=null;this.src='./${ag.id}_em_pe_frente.png';" />
-            <span class="agent-tag"><span class="status-dot ${dotClass}"></span>${ag.name}</span>
-          </div>
-        `;
-      }).join("");
-    }
-
-    function pushChat(who, color, text) {
-      const el = document.getElementById("tab-chat");
-      el.innerHTML += `
-        <div class="msg" style="--accent:${color}">
-          <div class="who">${who}</div>
-          <div>${text}</div>
-        </div>
-      `;
-      el.scrollTop = el.scrollHeight;
-    }
-
-    function freeSlotNear(target) {
-      const offsets = [
-        { dx: 10, dy: 4 },
-        { dx: -10, dy: 4 },
-        { dx: 6, dy: 9 },
-        { dx: -6, dy: 9 }
-      ];
-      for (const off of offsets) {
-        const x = Math.max(12, Math.min(88, target.station.x + off.dx));
-        const y = Math.max(58, Math.min(94, target.station.y + off.dy));
-        const occupied = state.some(a => a.id !== target.id && a.status !== "cafe" && Math.hypot(a.x - x, a.y - y) < 8);
-        if (!occupied) return { x, y };
-      }
-      return { x: 50, y: 76 };
-    }
-
-    function walkAndTalk(visitorId, targetId, force = false) {
-      if (mode !== "autonomo") return;
-      if (activeInteraction && !force) return;
-
-      const visitor = state.find(a => a.id === visitorId);
-      const target = state.find(a => a.id === targetId);
-      if (!visitor || !target || visitor.id === target.id) return;
-      if (visitor.status === "cafe" || target.status === "cafe") return;
-
-      const slot = freeSlotNear(target);
-      activeInteraction = true;
-
-      clearAgentTimers(visitor);
-      visitor.status = "walking";
-      visitor.x = slot.x;
-      visitor.y = slot.y;
-      visitor.bubble = `Indo falar com ${target.name}...`;
-      renderAgents();
-
-      const t1 = setTimeout(() => {
-        if (mode !== "autonomo") return;
-        visitor.status = "talking";
-        visitor.bubble = visitor.ask;
-        renderAgents();
-      }, 2200);
-
-      const t2 = setTimeout(() => {
-        if (mode !== "autonomo") return;
-        target.bubble = target.reply;
-        renderAgents();
-      }, 4500);
-
-      const t3 = setTimeout(() => {
-        if (mode !== "autonomo") return;
-        visitor.bubble = "";
-        target.bubble = "";
-        visitor.status = "walking";
-        visitor.x = visitor.station.x;
-        visitor.y = visitor.station.y;
-        renderAgents();
-      }, 8200);
-
-      const t4 = setTimeout(() => {
-        visitor.status = "working";
-        visitor.bubble = "";
-        activeInteraction = false;
-        renderAgents();
-      }, 10600);
-
-      visitor.timers.push(t1, t2, t3, t4);
-    }
-
-    function evaluateCafeDecision(ag, force = false) {
-      const occupants = state.filter(a => a.status === "cafe").length;
-      if (ag.cafeDecision === "skip" && !force) return { go: false, reason: ag.skipReason };
-      if (occupants >= MAX_CAFE_OCCUPANTS && !force) return { go: false, reason: "Copa cheia — vou aguardar." };
-      if (!force && ag.cafeDecision === "auto" && Math.random() >= 0.6) return { go: false, reason: ag.skipReason };
-      return { go: true, reason: ag.quoteCafe };
-    }
-
-    function sendToCafe(ag, stayMs = 14000, force = false) {
-      const decision = evaluateCafeDecision(ag, force);
-      if (!decision.go) {
-        ag.bubble = decision.reason;
-        renderAgents();
-        const tSkip = setTimeout(() => { ag.bubble = ""; renderAgents(); }, 4800);
-        ag.timers.push(tSkip);
-        return false;
-      }
-
-      clearAgentTimers(ag);
-      ag.status = "cafe";
-      ag.deskActive = false;
-      ag.x = ag.spot.x;
-      ag.y = ag.spot.y;
-      ag.bubble = decision.reason;
-      renderAgents();
-
-      const t1 = setTimeout(() => { ag.bubble = ""; renderAgents(); }, 5000);
-      const t2 = setTimeout(() => {
-        if (mode !== "autonomo") return;
-        ag.status = "working";
-        ag.deskActive = true;
-        ag.x = ag.station.x;
-        ag.y = ag.station.y;
-        renderAgents();
-      }, stayMs);
-
-      ag.timers.push(t1, t2);
-      return true;
-    }
-
-    function summonMeeting(selectedIds = null) {
-      mode = "reuniao";
-      activeInteraction = false;
-      clearInterval(meetingTimer);
-      meetingTimer = null;
-
-      ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
-        document.getElementById("btn-" + m).classList.toggle("active", m === "reuniao");
-      });
-
-      const pool = selectedIds && selectedIds.length
-        ? state.filter(a => selectedIds.includes(a.id))
-        : state.filter(() => Math.random() < 0.75);
-
-      const attendees = pool.length ? pool : [state[0], state[2], state[5]];
-
-      state.forEach(ag => {
-        clearAgentTimers(ag);
-        ag.bubble = "";
-        if (attendees.some(a => a.id === ag.id)) {
-          ag.status = "meeting";
-          ag.deskActive = false;
-        } else {
-          ag.status = "working";
-          ag.deskActive = true;
-          ag.x = ag.station.x;
-          ag.y = ag.station.y;
-        }
-      });
-
-      meetingSpeakerIdx = 0;
-      pushChat("Renata", "var(--renata)", `Reunião convocada com: ${attendees.map(a => a.name).join(", ")}.`);
-      meetingTimer = setInterval(nextMeetingSpeaker, 6000);
-      renderAgents();
-    }
-
-    function handleAgentClick(id) {
-      if (mode === "cafe" || mode === "reuniao") return;
-      const ag = state.find(a => a.id === id);
-      if (!ag) return;
-      if (ag.status === "cafe") {
-        clearAgentTimers(ag);
-        ag.status = "working";
-        ag.deskActive = true;
-        ag.x = ag.station.x;
-        ag.y = ag.station.y;
-        ag.bubble = "";
-        renderAgents();
-        return;
-      }
-      const others = state.filter(a => a.id !== id && a.status !== "cafe");
-      const target = others[Math.floor(Math.random() * others.length)];
-      if (target) walkAndTalk(id, target.id, true);
-    }
-
-    function setMode(nextMode) {
-      mode = nextMode;
-      activeInteraction = false;
-      clearInterval(meetingTimer);
-      meetingTimer = null;
-
-      ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
-        document.getElementById("btn-" + m).classList.toggle("active", m === nextMode);
-      });
-
-      if (nextMode === "reuniao") {
-        renderAgents();
-        return;
-      }
-
-      if (nextMode === "cafe") {
-        let count = 0;
-        let firstCafeBubbleShown = false;
-        state.forEach((ag, idx) => {
-          clearAgentTimers(ag);
-          ag.bubble = "";
-          if (ag.cafeDecision === "go" || (ag.cafeDecision === "auto" && count < MAX_CAFE_OCCUPANTS && idx % 2 === 0)) {
-            ag.status = "cafe";
-            ag.deskActive = false;
-            ag.x = ag.spot.x;
-            ag.y = ag.spot.y;
-            if (!firstCafeBubbleShown) {
-              ag.bubble = ag.quoteCafe;
-              firstCafeBubbleShown = true;
-            }
-            count++;
-          } else {
-            ag.status = "working";
-            ag.deskActive = true;
-            ag.x = ag.station.x;
-            ag.y = ag.station.y;
-          }
-        });
-      } else {
-        state.forEach(ag => {
-          clearAgentTimers(ag);
-          ag.bubble = "";
-          ag.status = "working";
-          ag.deskActive = true;
-          ag.x = ag.station.x;
-          ag.y = ag.station.y;
-        });
-      }
-
-      renderAgents();
-    }
-
-    function toggleBgMode() {
-      bgMode = bgMode === "auto" ? "vazio" : "auto";
-      const btn = document.getElementById("btn-fundo");
-      btn.textContent = bgMode === "vazio" ? "Fundo: Vazio" : "Fundo: Auto";
-      btn.classList.toggle("active", bgMode === "vazio");
-      renderAgents();
-    }
-
-    function toggleBubbles() {
-      showBubbles = !showBubbles;
-      const btn = document.getElementById("btn-baloes");
-      btn.textContent = showBubbles ? "Balões: ON" : "Balões: OFF";
-      btn.classList.toggle("active", showBubbles);
-      renderAgents();
-    }
-
-    function renderApprovals() {
-      const el = document.getElementById("tab-alcadas");
-      if (!approvals.length) {
-        el.innerHTML = `<div style="color:var(--muted);font-size:13px;">Nenhuma alçada carregada. Digite a senha e clique em ↻ Sync.</div>`;
-        return;
-      }
-      el.innerHTML = approvals.map(a => {
-        const id = a.ID ?? a.id;
-        const title = a.Titulo ?? a.title;
-        const sol = a.Solicitante || "";
-        const resp = a.Responsavel || "";
-        const status = a.Status ?? a.status ?? "Pendente";
-        return `
-          <div class="approval">
-            <div><strong>${title}</strong></div>
-            ${sol || resp ? `<div style="color:var(--muted);font-size:11.5px;margin-top:3px;">${sol}${sol && resp ? " → " : ""}${resp}</div>` : ""}
-            <div style="color:var(--muted);font-size:12px;margin-top:4px;">Status: ${status}</div>
-            ${status === "Pendente" ? `
-              <div class="approval-actions">
-                <button class="active" onclick="decide('${id}', 'Aprovado')">Aprovar</button>
-                <button onclick="decide('${id}', 'Ajustar')">Solicitar ajuste</button>
-              </div>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
-    }
-
-    async function decide(id, status) {
-      const token = ensureToken();
-      if (!token) {
-        lockQG();
-        return;
-      }
-
-      const item = approvals.find(a => String(a.ID ?? a.id) === String(id));
-      if (item) {
-        if ("Status" in item) item.Status = status;
-        else item.status = status;
-      }
-      renderApprovals();
-      setSyncPill("Salvando...");
-      try {
-        const data = await postToBackend({ action: "decide_alcada", id, status, token });
-        if (data && data.ok) {
-          setSyncPill("Online · Sheets", "online");
-        } else if (data && String(data.error || "").toLowerCase().includes("negado")) {
-          lockQG();
-        } else {
-          setSyncPill("Erro ao salvar", "error");
-        }
-      } catch (err) {
-        setSyncPill("Erro ao salvar", "error");
-      }
-    }
-
-    function switchTab(tab) {
-      const isChat = tab === "chat";
-      document.getElementById("tab-chat").classList.toggle("hidden", !isChat);
-      document.getElementById("tab-alcadas").classList.toggle("hidden", isChat);
-      document.getElementById("tab-chat-btn").classList.toggle("active", isChat);
-      document.getElementById("tab-alcadas-btn").classList.toggle("active", !isChat);
-    }
-
-    async function sendCommand(e) {
-      e.preventDefault();
-      const input = document.getElementById("cmd-input");
-      const btn = document.getElementById("cmd-btn");
-      const text = input.value.trim();
-      if (!text) return;
-
-      const token = ensureToken();
-      if (!token) {
-        lockQG();
-        return;
-      }
-
-      pushChat("Adaísa → Renata", "var(--gold)", text);
-      input.value = "";
-      switchTab("chat");
-
-      const lower = normalize(text);
-      const mentioned = state.filter(a => lower.includes(a.id) || lower.includes(normalize(a.name)));
-      if (lower.includes("convoc") && mentioned.length >= 1) {
-        summonMeeting(mentioned.map(a => a.id));
-      } else if (lower.includes("voltar") || lower.includes("mesas")) {
-        setMode("autonomo");
-      }
-
-      btn.disabled = true;
-      btn.textContent = "Pensando...";
-      setSyncPill("Consultando IA...");
-
-      try {
-        const data = await postToBackend({ action: "command", text, token });
-        if (data && data.ok && data.ai) {
-          const ai = data.ai;
-          const ag = findAgentByAny(ai.agente || "renata");
-          pushChat(ag.name, ag.color, ai.resposta || "Ok.");
-
-          if (ai.acao === "cafe") {
-            const target = findAgentByAny(ai.alvo || ag.id);
-            target.cafeDecision = "go";
-            if (mode !== "autonomo") setMode("autonomo");
-            sendToCafe(target, 14000, true);
-          } else if (ai.acao === "segurar") {
-            const target = findAgentByAny(ai.alvo || ag.id);
-            target.cafeDecision = "skip";
-            if (target.status === "cafe") {
-              clearAgentTimers(target);
-              target.status = "working";
-              target.deskActive = true;
-              target.x = target.station.x;
-              target.y = target.station.y;
-              target.bubble = "";
-              renderAgents();
-            }
-          } else if (ai.acao === "reuniao") {
-            summonMeeting(ai.alvo ? [findAgentByAny(ai.alvo).id] : null);
-          } else if (ai.acao === "alcada") {
-            await loadStateFromBackend();
-          }
-
-          setSyncPill("Online · Sheets", "online");
-        } else if (data && String(data.error || "").toLowerCase().includes("negado")) {
-          lockQG();
-          pushChat("Sistema", "var(--muted)", "Senha inválida. Digite novamente no próximo comando.");
-        } else {
-          setSyncPill("Erro na IA", "error");
-        }
-      } catch (err) {
-        pushChat("Renata", "var(--renata)", "Não consegui falar com o servidor agora, mas o QG segue em modo local.");
-        setSyncPill("Offline local", "error");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Enviar à Renata";
-      }
-    }
-
-    setInterval(() => {
-      if (mode !== "autonomo" || activeInteraction) return;
-      const working = state.filter(a => a.status === "working");
-      if (working.length < 2) return;
-      const visitor = working[Math.floor(Math.random() * working.length)];
-      if (Math.random() < 0.35) {
-        sendToCafe(visitor, 14000, false);
-      } else {
-        const others = working.filter(a => a.id !== visitor.id);
-        const target = others[Math.floor(Math.random() * others.length)];
-        walkAndTalk(visitor.id, target.id, false);
-      }
-    }, 15000);
-
-    pushChat("Renata", "var(--renata)", "QG protegido por senha. Digite a senha para sincronizar com QG_Operacional_NUMO.");
-    renderAgents();
-    renderApprovals();
+  `).join("");
+}
+
+function setBubble(agentId, text) {
+  activeAgentId = agentId;
+  renderStage();
+  const el = document.getElementById("bubble-" + agentId);
+  if (el && showBubbles && text) {
+    el.textContent = text;
+    el.classList.add("show");
+  }
+}
+
+function pushChat(who, color, text) {
+  const chatEl = document.getElementById("tab-chat");
+  const div = document.createElement("div");
+  div.className = "msg";
+  div.innerHTML = `<div class="msg-who" style="color:${color}">${escapeHtml(who)}</div><div>${escapeHtml(text)}</div>`;
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function escapeHtml(str) {
+  return String(str || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function switchTab(tab) {
+  const isChat = tab === "chat";
+  document.getElementById("tab-chat").classList.toggle("hidden", !isChat);
+  document.getElementById("tab-alcadas").classList.toggle("hidden", isChat);
+  document.getElementById("tabBtnChat").classList.toggle("active", isChat);
+  document.getElementById("tabBtnAlc").classList.toggle("active", !isChat);
+}
+
+function toggleBubbles() {
+  showBubbles = !showBubbles;
+  document.getElementById("btnBubbles").textContent = "Balões: " + (showBubbles ? "ON" : "OFF");
+  renderStage();
+}
+
+function setView(mode) {
+  const stage = document.getElementById("stage");
+  stage.style.gridTemplateColumns = mode === "reuniao" ? "repeat(2, 1fr)" : "repeat(3, 1fr)";
+}
+
+function toggleAuto() {
+  const btn = document.getElementById("btnAuto");
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    btn.textContent = "Rotina Autônoma: OFF";
+  } else {
+    autoTimer = setInterval(() => loadStateFromBackend(), 45000);
+    btn.textContent = "Rotina Autônoma: ON";
     loadStateFromBackend();
-  </script>
+  }
+}
+
+function renderApprovals() {
+  const wrap = document.getElementById("tab-alcadas");
+  if (!approvals.length) {
+    wrap.innerHTML = `<div class="msg">Nenhuma alçada pendente.</div>`;
+    return;
+  }
+  wrap.innerHTML = approvals.map((row, idx) => {
+    const id = row.ID || row.Id || row.id || (idx + 1);
+    const title = row.Titulo || row.Título || row.Assunto || "Alçada";
+    const status = row.Status || "Pendente";
+    return `
+      <div class="alcada-card">
+        <strong>#${escapeHtml(id)} — ${escapeHtml(title)}</strong>
+        <span>Status: ${escapeHtml(status)}</span>
+        <div class="alcada-actions">
+          <button class="primary" onclick="decideAlcada('${escapeHtml(id)}', 'Aprovado')">Aprovar</button>
+          <button onclick="decideAlcada('${escapeHtml(id)}', 'Recusado')">Recusar</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function loadStateFromBackend() {
+  const token = ensureToken();
+  if (!token) {
+    lockQG();
+    return;
+  }
+
+  setSyncPill("Sincronizando...");
+  const cbName = "qgJsonpCb_" + Date.now();
+  const script = document.createElement("script");
+
+  const cleanup = () => {
+    delete window[cbName];
+    if (script.parentNode) script.parentNode.removeChild(script);
+  };
+
+  const timeout = setTimeout(() => {
+    cleanup();
+    setSyncPill("Offline local", "error");
+  }, 10000);
+
+  window[cbName] = (data) => {
+    clearTimeout(timeout);
+    cleanup();
+    if (data && data.ok) {
+      if (Array.isArray(data.alcadas)) {
+        approvals = data.alcadas;
+        renderApprovals();
+      }
+      if (Array.isArray(data.logs) && data.logs.length) {
+        const chatEl = document.getElementById("tab-chat");
+        chatEl.innerHTML = "";
+        data.logs.slice(-20).forEach(row => {
+          const ag = findAgentByAny(row.Agente || "renata");
+          const who = row.Origem === "Adaísa" ? "Adaísa → Renata" : ag.name;
+          const color = row.Origem === "Adaísa" ? "var(--gold)" : ag.color;
+          pushChat(who, color, row.Mensagem || "");
+        });
+      }
+      setSyncPill("Online · Sheets", "online");
+    } else if (data && String(data.error || "").toLowerCase().includes("negado")) {
+      lockQG();
+      pushChat("Sistema", "var(--muted)", "Senha incorreta. Clique em ↻ Sync para tentar novamente.");
+    } else {
+      setSyncPill("Erro no sync", "error");
+    }
+  };
+
+  script.onerror = () => {
+    clearTimeout(timeout);
+    cleanup();
+    setSyncPill("Offline local", "error");
+  };
+
+  const url = `${WEB_APP_URL}?action=state&token=${encodeURIComponent(token)}&callback=${encodeURIComponent(cbName)}`;
+  script.src = url;
+  document.body.appendChild(script);
+}
+
+async function postBackend(payload) {
+  const token = ensureToken();
+  if (!token) {
+    lockQG();
+    return null;
+  }
+  const res = await fetch(WEB_APP_URL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ ...payload, token })
+  });
+  return res.json();
+}
+
+async function decideAlcada(id, status) {
+  try {
+    const data = await postBackend({ action: "decide_alcada", id, status });
+    if (data && data.ok) {
+      pushChat("Sistema", "var(--gold)", `Alçada #${id} marcada como ${status}.`);
+      loadStateFromBackend();
+    }
+  } catch (err) {
+    pushChat("Sistema", "var(--err)", "Falha ao atualizar alçada no backend.");
+  }
+}
+
+async function handleSend(e) {
+  e.preventDefault();
+  const input = document.getElementById("cmdInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  await sendQuick(text);
+}
+
+async function sendQuick(text) {
+  pushChat("Adaísa → Renata", "var(--gold)", text);
+  setBubble("renata", "Encaminhando...");
+  try {
+    const data = await postBackend({ action: "command", text });
+    if (data && data.ok && data.ai) {
+      const ag = findAgentByAny(data.ai.agente);
+      pushChat(ag.name, ag.color, data.ai.resposta || "Ok.");
+      setBubble(ag.id, data.ai.resposta || "Ok.");
+      loadStateFromBackend();
+    } else {
+      pushChat("Sistema", "var(--err)", (data && data.error) || "Sem resposta do backend.");
+    }
+  } catch (err) {
+    pushChat("Sistema", "var(--err)", "Erro ao enviar comando (verifique o POST do Web App).");
+  }
+}
+
+renderStage();
+renderApprovals();
+loadStateFromBackend();
+</script>
 </body>
 </html>
