@@ -102,6 +102,7 @@
 
     .stage-wrap {
       position: relative;
+      container-type: inline-size;
       width: 100%;
       aspect-ratio: 16 / 9;
       background: #0f1722;
@@ -119,7 +120,8 @@
       display: block;
     }
 
-    #agents-layer {
+    #agents-layer,
+    #meeting-layer {
       position: absolute;
       inset: 0;
       z-index: 10;
@@ -129,8 +131,9 @@
     .agent {
       position: absolute;
       z-index: var(--z, 10);
-      transform: translate(-50%, -100%);
-      transition: left 2.1s ease-in-out, top 2.1s ease-in-out;
+      transform: translate(-50%, -100%) scale(var(--scale, 1));
+      transform-origin: bottom center;
+      transition: left 2.2s ease-in-out, top 2.2s ease-in-out, transform 0.35s ease;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -150,21 +153,24 @@
     }
 
     .agent img {
-      height: 116px;
-      max-height: 132px;
+      height: clamp(160px, 23cqw, 250px);
       width: auto;
       object-fit: contain;
-      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.6));
+      filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.65));
       user-select: none;
+    }
+
+    .stage-wrap.scene-copa .agent img {
+      height: clamp(185px, 27cqw, 295px);
     }
 
     .agent-tag {
       margin-top: 3px;
       padding: 2px 8px;
       border-radius: 999px;
-      font-size: 10px;
+      font-size: 11px;
       font-weight: 700;
-      background: rgba(15, 21, 32, 0.92);
+      background: rgba(15, 21, 32, 0.94);
       border: 1px solid var(--accent, var(--gold));
       color: var(--accent, var(--gold));
       white-space: nowrap;
@@ -188,8 +194,8 @@
       left: 50%;
       transform: translateX(-50%);
       margin-bottom: 10px;
-      min-width: 128px;
-      max-width: 195px;
+      min-width: 138px;
+      max-width: 215px;
       padding: 6px 10px;
       border-radius: 10px;
       background: rgba(15, 21, 32, 0.97);
@@ -216,6 +222,30 @@
     .bubble strong {
       display: block;
       font-size: 10px;
+      color: var(--accent, var(--gold));
+      margin-bottom: 2px;
+    }
+
+    .meeting-callout {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      min-width: 155px;
+      max-width: 235px;
+      padding: 7px 11px;
+      border-radius: 11px;
+      background: rgba(15, 21, 32, 0.96);
+      border: 1.5px solid var(--accent, var(--gold));
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+      font-size: 11.5px;
+      line-height: 1.3;
+      text-align: center;
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .meeting-callout strong {
+      display: block;
+      font-size: 10.5px;
       color: var(--accent, var(--gold));
       margin-bottom: 2px;
     }
@@ -317,7 +347,9 @@
     <div class="modes">
       <button id="btn-autonomo" class="active" onclick="setMode('autonomo')">Rotina Autônoma</button>
       <button id="btn-visao" onclick="setMode('visao')">Visão Geral (Mesas)</button>
+      <button id="btn-reuniao" onclick="setMode('reuniao')">Reunião</button>
       <button id="btn-cafe" onclick="setMode('cafe')">Copa</button>
+      <button id="btn-fundo" onclick="toggleBgMode()">Fundo: Auto</button>
       <button id="btn-baloes" class="active" onclick="toggleBubbles()">Balões: ON</button>
     </div>
   </header>
@@ -326,6 +358,7 @@
     <section class="stage-wrap" id="stage">
       <img id="scene-img" class="stage-img" src="./escritorio_agentes.png" alt="Cenário do QG Operacional" />
       <div id="agents-layer"></div>
+      <div id="meeting-layer" class="hidden"></div>
     </section>
 
     <aside class="sidebar">
@@ -339,7 +372,7 @@
   </main>
 
   <form class="command-bar" onsubmit="sendCommand(event)">
-    <input id="cmd-input" type="text" placeholder="Ex.: 'Lucia falar com Marcelly', 'mandar João pro café' ou 'voltar todos'..." required />
+    <input id="cmd-input" type="text" placeholder="Ex.: 'Lucia falar com Marcelly', 'reuniao', 'mandar João pro café' ou 'voltar todos'..." required />
     <button type="submit" class="active">Enviar à Renata</button>
   </form>
 
@@ -347,57 +380,67 @@
     const SCENES = {
       ocupado: "./escritorio_agentes.png",
       vazio: "./escritorio_vazio.png",
-      copa: "./copa_vazia.png"
+      copa: "./copa_vazia.png",
+      reuniao: "./reuniao.png"
     };
 
     const COFFEE_SPOTS = [
-      { x: 24, y: 88 },
-      { x: 36, y: 92 },
-      { x: 48, y: 88 },
-      { x: 60, y: 92 },
-      { x: 72, y: 88 },
-      { x: 84, y: 92 }
+      { x: 24, y: 84, scale: 0.94 },
+      { x: 37, y: 95, scale: 1.08 },
+      { x: 50, y: 85, scale: 0.96 },
+      { x: 63, y: 96, scale: 1.09 },
+      { x: 75, y: 86, scale: 0.97 },
+      { x: 86, y: 95, scale: 1.06 }
     ];
+
+    const MEETING_SEATS = {
+      joao:     { x: 25, y: 42, line: "Subi o layout base — foco na leitura do gráfico." },
+      lucia:    { x: 40, y: 36, line: "Pauta fechada em 8 slides, sem excesso." },
+      marcelly: { x: 58, y: 35, line: "Rotas e prazos alinhados com a operação." },
+      luciano:  { x: 77, y: 45, line: "Margem e fluxo de caixa validados no DRE." },
+      renata:   { x: 36, y: 72, line: "Registrando decisões e próximas alçadas." },
+      julia:    { x: 66, y: 66, line: "Aprovado dentro da alçada prevista." }
+    };
 
     const AGENTS = [
       {
         id: "lucia", name: "Lúcia", role: "Conteúdo", color: "var(--lucia)",
-        station: { x: 20, y: 60 },
+        station: { x: 22, y: 66 },
         ask: "Marcelly, fechamos a pauta do carrossel?",
-        reply: "Tô fechando rota agora — 5 min e te chamo!",
+        reply: "Tô fechando rota agora — já te chamo!",
         quoteCafe: "Café duplo pra destravar a pauta."
       },
       {
         id: "joao", name: "João", role: "Criação", color: "var(--joao)",
-        station: { x: 37, y: 56 },
+        station: { x: 39, y: 64 },
         ask: "Lú, subo o layout novo antes da revisão?",
         reply: "Ocupado no render, mas já aprovo a grade.",
         quoteCafe: "Pausa rápida pra arejar as ideias."
       },
       {
         id: "marcelly", name: "Marcelly", role: "Operações & Rotas", color: "var(--marcelly)",
-        station: { x: 54, y: 54 },
+        station: { x: 56, y: 62 },
         ask: "Júlia, validou a margem da rota?",
         reply: "Em análise de alçada — já te retorno.",
         quoteCafe: "Um espresso antes da próxima saída."
       },
       {
         id: "luciano", name: "Luciano", role: "Finanças & BPO", color: "var(--luciano)",
-        station: { x: 76, y: 74 },
+        station: { x: 75, y: 78 },
         ask: "Renata, o fluxo de caixa bateu com o DRE?",
         reply: "Fechando conciliação, já libero o resumo.",
         quoteCafe: "Esticando as pernas pós-fechamento."
       },
       {
         id: "julia", name: "Júlia", role: "Alçadas & Margem", color: "var(--julia)",
-        station: { x: 55, y: 84 },
+        station: { x: 54, y: 88 },
         ask: "Luciano, alguma exceção acima da alçada?",
         reply: "Só um ajuste pontual no contrato.",
         quoteCafe: "Sem boleto na pausa do café."
       },
       {
         id: "renata", name: "Renata", role: "Coordenação", color: "var(--renata)",
-        station: { x: 33, y: 86 },
+        station: { x: 33, y: 90 },
         ask: "Equipe, alinhamento rápido de prioridades?",
         reply: "QGs sincronizados; sigo roteando.",
         quoteCafe: "Copa liberada em turnos."
@@ -407,9 +450,10 @@
     const state = AGENTS.map((a, idx) => ({
       ...a,
       spot: COFFEE_SPOTS[idx],
-      status: "working", // working | walking | talking | cafe
+      status: "working",
       x: a.station.x,
       y: a.station.y,
+      scale: 1,
       bubble: "",
       timers: []
     }));
@@ -420,17 +464,72 @@
     ];
 
     let mode = "autonomo";
+    let bgMode = "auto";
     let showBubbles = true;
-    let activeWalkers = 0;
+    let activeInteraction = false;
+    let meetingSpeakerIdx = 0;
+    let meetingTimer = null;
 
     function clearAgentTimers(ag) {
       ag.timers.forEach(t => clearTimeout(t));
       ag.timers = [];
     }
 
+    function getAgentSprite(ag) {
+      if (mode === "cafe" || ag.status === "cafe") {
+        return `./${ag.id}_cafe.png`;
+      }
+      return `./${ag.id}_em_pe_frente.png`;
+    }
+
+    function renderMeetingCallout() {
+      const layer = document.getElementById("meeting-layer");
+      if (mode !== "reuniao" || !showBubbles) {
+        layer.classList.add("hidden");
+        layer.innerHTML = "";
+        return;
+      }
+      const order = Object.keys(MEETING_SEATS);
+      const id = order[meetingSpeakerIdx % order.length];
+      const ag = state.find(a => a.id === id);
+      const seat = MEETING_SEATS[id];
+      if (!ag || !seat) return;
+
+      layer.classList.remove("hidden");
+      layer.innerHTML = `
+        <div class="meeting-callout"
+             style="left:${seat.x}%;top:${seat.y}%;--accent:${ag.color}"
+             onclick="nextMeetingSpeaker()">
+          <strong>${ag.name} · ${ag.role}</strong>
+          ${seat.line}
+        </div>
+      `;
+    }
+
+    function nextMeetingSpeaker() {
+      meetingSpeakerIdx = (meetingSpeakerIdx + 1) % Object.keys(MEETING_SEATS).length;
+      const order = Object.keys(MEETING_SEATS);
+      const ag = state.find(a => a.id === order[meetingSpeakerIdx]);
+      if (ag) pushChat(ag.name, ag.color, MEETING_SEATS[ag.id].line);
+      renderMeetingCallout();
+    }
+
     function syncScene() {
+      const stage = document.getElementById("stage");
       const img = document.getElementById("scene-img");
       const layer = document.getElementById("agents-layer");
+      const meetingLayer = document.getElementById("meeting-layer");
+
+      stage.classList.toggle("scene-copa", mode === "cafe");
+
+      if (mode === "reuniao") {
+        img.src = SCENES.reuniao;
+        layer.style.display = "none";
+        renderMeetingCallout();
+        return;
+      }
+
+      meetingLayer.classList.add("hidden");
 
       if (mode === "cafe") {
         img.src = SCENES.copa;
@@ -444,24 +543,36 @@
         return;
       }
 
-      // Em rotina autônoma: mostra fundo estático quando todos estão nas mesas sem andar/conversar
-      const anyoneMoving = state.some(a => a.status === "walking" || a.status === "talking" || a.status === "cafe");
-      img.src = anyoneMoving ? SCENES.vazio : SCENES.ocupado;
-      layer.style.display = anyoneMoving ? "block" : "none";
+      const hasActive = state.some(a => a.status !== "working");
+      if (bgMode === "vazio") {
+        img.src = SCENES.vazio;
+        layer.style.display = "block";
+      } else {
+        img.src = SCENES.ocupado;
+        layer.style.display = hasActive ? "block" : "none";
+      }
     }
 
     function renderAgents() {
       syncScene();
+      if (mode === "reuniao") return;
+
       const layer = document.getElementById("agents-layer");
-      layer.innerHTML = state.map(ag => {
+      const visibleAgents = (mode === "cafe" || bgMode === "vazio")
+        ? state
+        : state.filter(ag => ag.status !== "working");
+
+      layer.innerHTML = visibleAgents.map(ag => {
         const dotClass = ag.status === "cafe" ? "cafe" : (ag.status === "working" ? "" : "busy");
         const talkClass = ag.status === "talking" ? "talking" : "";
+        const scale = mode === "cafe" ? ag.spot.scale : (0.88 + (ag.y - 60) * 0.005);
+        const sprite = getAgentSprite(ag);
         return `
           <div class="agent ${talkClass}" id="agent-${ag.id}"
-               style="left:${ag.x}%;top:${ag.y}%;--accent:${ag.color};--z:${10 + Math.round(ag.y)}"
+               style="left:${ag.x}%;top:${ag.y}%;--scale:${scale.toFixed(2)};--accent:${ag.color};--z:${10 + Math.round(ag.y)}"
                onclick="handleAgentClick('${ag.id}')">
             ${showBubbles && ag.bubble ? `<div class="bubble"><strong>${ag.name}</strong>${ag.bubble}</div>` : ""}
-            <img src="./${ag.id}_em_pe_frente.png" alt="${ag.name}" />
+            <img src="${sprite}" alt="${ag.name}" onerror="this.onerror=null;this.src='./${ag.id}_em_pe_frente.png';" />
             <span class="agent-tag"><span class="status-dot ${dotClass}"></span>${ag.name}</span>
           </div>
         `;
@@ -481,32 +592,31 @@
 
     function freeSlotNear(target) {
       const offsets = [
-        { dx: 8, dy: 2 },
-        { dx: -8, dy: 2 },
-        { dx: 5, dy: 7 },
-        { dx: -5, dy: 7 }
+        { dx: 10, dy: 4 },
+        { dx: -10, dy: 4 },
+        { dx: 6, dy: 9 },
+        { dx: -6, dy: 9 }
       ];
       for (const off of offsets) {
-        const x = Math.max(10, Math.min(90, target.x + off.dx));
-        const y = Math.max(45, Math.min(94, target.y + off.dy));
-        const occupied = state.some(a => a.id !== target.id && Math.hypot(a.x - x, a.y - y) < 6);
+        const x = Math.max(12, Math.min(88, target.station.x + off.dx));
+        const y = Math.max(58, Math.min(94, target.station.y + off.dy));
+        const occupied = state.some(a => a.id !== target.id && Math.hypot(a.x - x, a.y - y) < 8);
         if (!occupied) return { x, y };
       }
-      return null;
+      return { x: 50, y: 76 };
     }
 
-    function walkAndTalk(visitorId, targetId) {
+    function walkAndTalk(visitorId, targetId, force = false) {
       if (mode !== "autonomo") return;
+      if (activeInteraction && !force) return;
+
       const visitor = state.find(a => a.id === visitorId);
       const target = state.find(a => a.id === targetId);
       if (!visitor || !target || visitor.id === target.id) return;
-      if (visitor.status !== "working") return;
+      if (visitor.status === "cafe") return;
 
       const slot = freeSlotNear(target);
-      if (!slot) {
-        sendToCafe(visitor, 11000);
-        return;
-      }
+      activeInteraction = true;
 
       clearAgentTimers(visitor);
       visitor.status = "walking";
@@ -519,7 +629,7 @@
         if (mode !== "autonomo") return;
         visitor.status = "talking";
         visitor.bubble = visitor.ask;
-        pushChat(visitor.name, visitor.color, `${visitor.ask} (em direção a ${target.name})`);
+        pushChat(visitor.name, visitor.color, `${visitor.ask} → ${target.name}`);
         renderAgents();
       }, 2200);
 
@@ -528,7 +638,7 @@
         target.bubble = target.reply;
         pushChat(target.name, target.color, target.reply);
         renderAgents();
-      }, 4300);
+      }, 4500);
 
       const t3 = setTimeout(() => {
         if (mode !== "autonomo") return;
@@ -538,13 +648,14 @@
         visitor.x = visitor.station.x;
         visitor.y = visitor.station.y;
         renderAgents();
-      }, 7800);
+      }, 8200);
 
       const t4 = setTimeout(() => {
         visitor.status = "working";
         visitor.bubble = "";
+        activeInteraction = false;
         renderAgents();
-      }, 10100);
+      }, 10600);
 
       visitor.timers.push(t1, t2, t3, t4);
     }
@@ -575,7 +686,7 @@
     }
 
     function handleAgentClick(id) {
-      if (mode === "cafe") return;
+      if (mode === "cafe" || mode === "reuniao") return;
       const ag = state.find(a => a.id === id);
       if (!ag) return;
       if (ag.status === "cafe") {
@@ -589,12 +700,16 @@
       }
       const others = state.filter(a => a.id !== id && a.status !== "cafe");
       const target = others[Math.floor(Math.random() * others.length)];
-      if (target) walkAndTalk(id, target.id);
+      if (target) walkAndTalk(id, target.id, true);
     }
 
     function setMode(nextMode) {
       mode = nextMode;
-      ["autonomo", "visao", "cafe"].forEach(m => {
+      activeInteraction = false;
+      clearInterval(meetingTimer);
+      meetingTimer = null;
+
+      ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
         document.getElementById("btn-" + m).classList.toggle("active", m === nextMode);
       });
 
@@ -613,6 +728,21 @@
         }
       });
 
+      if (nextMode === "reuniao") {
+        meetingSpeakerIdx = 0;
+        const first = state.find(a => a.id === "joao");
+        if (first) pushChat(first.name, first.color, MEETING_SEATS.joao.line);
+        meetingTimer = setInterval(nextMeetingSpeaker, 6000);
+      }
+
+      renderAgents();
+    }
+
+    function toggleBgMode() {
+      bgMode = bgMode === "auto" ? "vazio" : "auto";
+      const btn = document.getElementById("btn-fundo");
+      btn.textContent = bgMode === "vazio" ? "Fundo: Vazio" : "Fundo: Auto";
+      btn.classList.toggle("active", bgMode === "vazio");
       renderAgents();
     }
 
@@ -668,7 +798,10 @@
       const lower = normalize(text);
       const mentioned = state.filter(a => lower.includes(a.id) || lower.includes(normalize(a.name)));
 
-      if (lower.includes("voltar") || lower.includes("mesas")) {
+      if (lower.includes("reuniao") || lower.includes("reuni")) {
+        setMode("reuniao");
+        pushChat("Renata", "var(--renata)", "Equipe reunida na sala de reunião.");
+      } else if (lower.includes("voltar") || lower.includes("mesas")) {
         setMode("autonomo");
         pushChat("Renata", "var(--renata)", "Equipe retornando às estações.");
       } else if (lower.includes("caf") && mentioned.length >= 1) {
@@ -676,7 +809,7 @@
         sendToCafe(mentioned[0], 14000);
       } else if (mentioned.length >= 2) {
         if (mode !== "autonomo") setMode("autonomo");
-        walkAndTalk(mentioned[0].id, mentioned[1].id);
+        walkAndTalk(mentioned[0].id, mentioned[1].id, true);
       } else {
         pushChat("Renata", "var(--renata)", "Comando recebido e distribuído no QG.");
       }
@@ -686,20 +819,20 @@
     }
 
     setInterval(() => {
-      if (mode !== "autonomo") return;
+      if (mode !== "autonomo" || activeInteraction) return;
       const working = state.filter(a => a.status === "working");
       if (working.length < 2) return;
       const visitor = working[Math.floor(Math.random() * working.length)];
-      if (Math.random() < 0.35) {
+      if (Math.random() < 0.3) {
         sendToCafe(visitor, 12000);
       } else {
         const others = working.filter(a => a.id !== visitor.id);
         const target = others[Math.floor(Math.random() * others.length)];
-        walkAndTalk(visitor.id, target.id);
+        walkAndTalk(visitor.id, target.id, false);
       }
-    }, 12000);
+    }, 15000);
 
-    pushChat("Renata", "var(--renata)", "QG recriado do zero: sem duplicação, sem recorte de mesa e com caminhada entre agentes.");
+    pushChat("Renata", "var(--renata)", "Cena reuniao.png integrada com balão rotativo por cadeira.");
     renderAgents();
     renderApprovals();
   </script>
