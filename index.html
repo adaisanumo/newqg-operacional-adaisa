@@ -384,7 +384,7 @@
     <div class="brand">
       <span class="brand-dot"></span>
       <span>QG Operacional — Central de Agentes</span>
-      <span id="sync-status" class="sync-pill">Conectando...</span>
+      <span id="sync-status" class="sync-pill">Bloqueado</span>
     </div>
     <div class="modes">
       <button id="btn-autonomo" class="active" onclick="setMode('autonomo')">Rotina Autônoma</button>
@@ -395,6 +395,7 @@
       <button id="btn-fundo" onclick="toggleBgMode()">Fundo: Auto</button>
       <button id="btn-baloes" class="active" onclick="toggleBubbles()">Balões: ON</button>
       <button onclick="loadStateFromBackend()">↻ Sync</button>
+      <button onclick="lockQG(true)" title="Limpar senha e bloquear">🔒 Sair</button>
     </div>
   </header>
 
@@ -424,6 +425,25 @@
   <script>
     const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbzWovgq4dqe5nXhPPI5I9AhvR6JZqkfT1NiGamHyJYv0cACxK2D1PCFFtV70GWh1IXi6g/exec";
     const MAX_CAFE_OCCUPANTS = 4;
+
+    let qgToken = sessionStorage.getItem("qg_token") || "";
+
+    function ensureToken() {
+      if (!qgToken) {
+        qgToken = prompt("Digite a senha do QG Operacional:") || "";
+        if (qgToken) sessionStorage.setItem("qg_token", qgToken);
+      }
+      return qgToken;
+    }
+
+    function lockQG(manual = false) {
+      qgToken = "";
+      sessionStorage.removeItem("qg_token");
+      setSyncPill("Bloqueado · Senha", "error");
+      if (manual) {
+        pushChat("Sistema", "var(--muted)", "QG bloqueado. Clique em ↻ Sync ou envie um comando para digitar a senha novamente.");
+      }
+    }
 
     const SCENES = {
       ocupado: "./escritorio_agentes.png",
@@ -513,10 +533,7 @@
       timers: []
     }));
 
-    let approvals = [
-      { ID: 1, Titulo: "Aprovar orçamento da rota", Solicitante: "Marcelly", Responsavel: "Júlia", Status: "Pendente" },
-      { ID: 2, Titulo: "Liberar fechamento mensal BPO", Solicitante: "Luciano", Responsavel: "Renata", Status: "Pendente" }
-    ];
+    let approvals = [];
 
     let mode = "autonomo";
     let bgMode = "auto";
@@ -542,9 +559,15 @@
     }
 
     async function loadStateFromBackend() {
+      const token = ensureToken();
+      if (!token) {
+        lockQG();
+        return;
+      }
+
       setSyncPill("Sincronizando...");
       try {
-        const res = await fetch(`${WEB_APP_URL}?action=state`);
+        const res = await fetch(`${WEB_APP_URL}?action=state&token=${encodeURIComponent(token)}`);
         const data = await res.json();
         if (data && data.ok) {
           if (Array.isArray(data.alcadas)) {
@@ -563,7 +586,12 @@
           }
           setSyncPill("Online · Sheets", "online");
         } else {
-          setSyncPill("Erro no sync", "error");
+          if (data && String(data.error || "").toLowerCase().includes("negado")) {
+            lockQG();
+            pushChat("Sistema", "var(--muted)", "Senha incorreta. Clique em ↻ Sync para tentar novamente.");
+          } else {
+            setSyncPill("Erro no sync", "error");
+          }
         }
       } catch (err) {
         setSyncPill("Offline local", "error");
@@ -859,266 +887,3 @@
 
       ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
         document.getElementById("btn-" + m).classList.toggle("active", m === "reuniao");
-      });
-
-      const pool = selectedIds && selectedIds.length
-        ? state.filter(a => selectedIds.includes(a.id))
-        : state.filter(() => Math.random() < 0.75);
-
-      const attendees = pool.length ? pool : [state[0], state[2], state[5]];
-
-      state.forEach(ag => {
-        clearAgentTimers(ag);
-        ag.bubble = "";
-        if (attendees.some(a => a.id === ag.id)) {
-          ag.status = "meeting";
-          ag.deskActive = false;
-        } else {
-          ag.status = "working";
-          ag.deskActive = true;
-          ag.x = ag.station.x;
-          ag.y = ag.station.y;
-        }
-      });
-
-      meetingSpeakerIdx = 0;
-      pushChat("Renata", "var(--renata)", `Reunião convocada com: ${attendees.map(a => a.name).join(", ")}.`);
-      meetingTimer = setInterval(nextMeetingSpeaker, 6000);
-      renderAgents();
-    }
-
-    function handleAgentClick(id) {
-      if (mode === "cafe" || mode === "reuniao") return;
-      const ag = state.find(a => a.id === id);
-      if (!ag) return;
-      if (ag.status === "cafe") {
-        clearAgentTimers(ag);
-        ag.status = "working";
-        ag.deskActive = true;
-        ag.x = ag.station.x;
-        ag.y = ag.station.y;
-        ag.bubble = "";
-        renderAgents();
-        return;
-      }
-      const others = state.filter(a => a.id !== id && a.status !== "cafe");
-      const target = others[Math.floor(Math.random() * others.length)];
-      if (target) walkAndTalk(id, target.id, true);
-    }
-
-    function setMode(nextMode) {
-      mode = nextMode;
-      activeInteraction = false;
-      clearInterval(meetingTimer);
-      meetingTimer = null;
-
-      ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
-        document.getElementById("btn-" + m).classList.toggle("active", m === nextMode);
-      });
-
-      if (nextMode === "reuniao") {
-        renderAgents();
-        return;
-      }
-
-      if (nextMode === "cafe") {
-        let count = 0;
-        let firstCafeBubbleShown = false;
-        state.forEach((ag, idx) => {
-          clearAgentTimers(ag);
-          ag.bubble = "";
-          if (ag.cafeDecision === "go" || (ag.cafeDecision === "auto" && count < MAX_CAFE_OCCUPANTS && idx % 2 === 0)) {
-            ag.status = "cafe";
-            ag.deskActive = false;
-            ag.x = ag.spot.x;
-            ag.y = ag.spot.y;
-            if (!firstCafeBubbleShown) {
-              ag.bubble = ag.quoteCafe;
-              firstCafeBubbleShown = true;
-            }
-            count++;
-          } else {
-            ag.status = "working";
-            ag.deskActive = true;
-            ag.x = ag.station.x;
-            ag.y = ag.station.y;
-          }
-        });
-      } else {
-        state.forEach(ag => {
-          clearAgentTimers(ag);
-          ag.bubble = "";
-          ag.status = "working";
-          ag.deskActive = true;
-          ag.x = ag.station.x;
-          ag.y = ag.station.y;
-        });
-      }
-
-      renderAgents();
-    }
-
-    function toggleBgMode() {
-      bgMode = bgMode === "auto" ? "vazio" : "auto";
-      const btn = document.getElementById("btn-fundo");
-      btn.textContent = bgMode === "vazio" ? "Fundo: Vazio" : "Fundo: Auto";
-      btn.classList.toggle("active", bgMode === "vazio");
-      renderAgents();
-    }
-
-    function toggleBubbles() {
-      showBubbles = !showBubbles;
-      const btn = document.getElementById("btn-baloes");
-      btn.textContent = showBubbles ? "Balões: ON" : "Balões: OFF";
-      btn.classList.toggle("active", showBubbles);
-      renderAgents();
-    }
-
-    function renderApprovals() {
-      const el = document.getElementById("tab-alcadas");
-      if (!approvals.length) {
-        el.innerHTML = `<div style="color:var(--muted);font-size:13px;">Nenhuma alçada registrada na planilha.</div>`;
-        return;
-      }
-      el.innerHTML = approvals.map(a => {
-        const id = a.ID ?? a.id;
-        const title = a.Titulo ?? a.title;
-        const sol = a.Solicitante || "";
-        const resp = a.Responsavel || "";
-        const status = a.Status ?? a.status ?? "Pendente";
-        return `
-          <div class="approval">
-            <div><strong>${title}</strong></div>
-            ${sol || resp ? `<div style="color:var(--muted);font-size:11.5px;margin-top:3px;">${sol}${sol && resp ? " → " : ""}${resp}</div>` : ""}
-            <div style="color:var(--muted);font-size:12px;margin-top:4px;">Status: ${status}</div>
-            ${status === "Pendente" ? `
-              <div class="approval-actions">
-                <button class="active" onclick="decide('${id}', 'Aprovado')">Aprovar</button>
-                <button onclick="decide('${id}', 'Ajustar')">Solicitar ajuste</button>
-              </div>
-            ` : ""}
-          </div>
-        `;
-      }).join("");
-    }
-
-    async function decide(id, status) {
-      const item = approvals.find(a => String(a.ID ?? a.id) === String(id));
-      if (item) {
-        if ("Status" in item) item.Status = status;
-        else item.status = status;
-      }
-      renderApprovals();
-      setSyncPill("Salvando...");
-      try {
-        await fetch(WEB_APP_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "decide_alcada", id, status })
-        });
-        setSyncPill("Online · Sheets", "online");
-      } catch (err) {
-        setSyncPill("Erro ao salvar", "error");
-      }
-    }
-
-    function switchTab(tab) {
-      const isChat = tab === "chat";
-      document.getElementById("tab-chat").classList.toggle("hidden", !isChat);
-      document.getElementById("tab-alcadas").classList.toggle("hidden", isChat);
-      document.getElementById("tab-chat-btn").classList.toggle("active", isChat);
-      document.getElementById("tab-alcadas-btn").classList.toggle("active", !isChat);
-    }
-
-    async function sendCommand(e) {
-      e.preventDefault();
-      const input = document.getElementById("cmd-input");
-      const btn = document.getElementById("cmd-btn");
-      const text = input.value.trim();
-      if (!text) return;
-
-      pushChat("Adaísa → Renata", "var(--gold)", text);
-      input.value = "";
-      switchTab("chat");
-
-      // Ações locais rápidas se o comando citar cenas diretamente
-      const lower = normalize(text);
-      const mentioned = state.filter(a => lower.includes(a.id) || lower.includes(normalize(a.name)));
-      if (lower.includes("convoc") && mentioned.length >= 1) {
-        summonMeeting(mentioned.map(a => a.id));
-      } else if (lower.includes("voltar") || lower.includes("mesas")) {
-        setMode("autonomo");
-      }
-
-      // Envia para o Apps Script (Sheets + Gemini)
-      btn.disabled = true;
-      btn.textContent = "Pensando...";
-      setSyncPill("Consultando IA...");
-
-      try {
-        const res = await fetch(WEB_APP_URL, {
-          method: "POST",
-          body: JSON.stringify({ action: "command", text })
-        });
-        const data = await res.json();
-        if (data && data.ok && data.ai) {
-          const ai = data.ai;
-          const ag = findAgentByAny(ai.agente || "renata");
-          pushChat(ag.name, ag.color, ai.resposta || "Ok.");
-
-          if (ai.acao === "cafe") {
-            const target = findAgentByAny(ai.alvo || ag.id);
-            target.cafeDecision = "go";
-            if (mode !== "autonomo") setMode("autonomo");
-            sendToCafe(target, 14000, true);
-          } else if (ai.acao === "segurar") {
-            const target = findAgentByAny(ai.alvo || ag.id);
-            target.cafeDecision = "skip";
-            if (target.status === "cafe") {
-              clearAgentTimers(target);
-              target.status = "working";
-              target.deskActive = true;
-              target.x = target.station.x;
-              target.y = target.station.y;
-              target.bubble = "";
-              renderAgents();
-            }
-          } else if (ai.acao === "reuniao") {
-            summonMeeting(ai.alvo ? [findAgentByAny(ai.alvo).id] : null);
-          } else if (ai.acao === "alcada") {
-            await loadStateFromBackend();
-          }
-
-          setSyncPill("Online · Sheets", "online");
-        } else {
-          setSyncPill("Erro na IA", "error");
-        }
-      } catch (err) {
-        pushChat("Renata", "var(--renata)", "Não consegui falar com o servidor agora, mas o QG segue em modo local.");
-        setSyncPill("Offline local", "error");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Enviar à Renata";
-      }
-    }
-
-    setInterval(() => {
-      if (mode !== "autonomo" || activeInteraction) return;
-      const working = state.filter(a => a.status === "working");
-      if (working.length < 2) return;
-      const visitor = working[Math.floor(Math.random() * working.length)];
-      if (Math.random() < 0.35) {
-        sendToCafe(visitor, 14000, false);
-      } else {
-        const others = working.filter(a => a.id !== visitor.id);
-        const target = others[Math.floor(Math.random() * others.length)];
-        walkAndTalk(visitor.id, target.id, false);
-      }
-    }, 15000);
-
-    pushChat("Renata", "var(--renata)", "Iniciando conexão com QG_Operacional_NUMO...");
-    renderAgents();
-    renderApprovals();
-    loadStateFromBackend();
-  </script>
-</body>
-</html>
