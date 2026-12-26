@@ -121,11 +121,29 @@
     }
 
     #agents-layer,
+    #desk-badges-layer,
     #meeting-layer {
       position: absolute;
       inset: 0;
-      z-index: 10;
       pointer-events: none;
+    }
+
+    #desk-badges-layer { z-index: 6; }
+    #agents-layer { z-index: 10; }
+    #meeting-layer { z-index: 25; }
+
+    .desk-inactive-badge {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(15, 21, 32, 0.84);
+      border: 1px dashed rgba(56, 189, 248, 0.7);
+      color: #7dd3fc;
+      white-space: nowrap;
+      opacity: 0.92;
     }
 
     .agent {
@@ -228,24 +246,26 @@
 
     .meeting-callout {
       position: absolute;
-      transform: translate(-50%, -100%);
-      min-width: 155px;
-      max-width: 235px;
-      padding: 7px 11px;
-      border-radius: 11px;
-      background: rgba(15, 21, 32, 0.96);
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      width: min(88%, 540px);
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: rgba(15, 21, 32, 0.94);
       border: 1.5px solid var(--accent, var(--gold));
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
-      font-size: 11.5px;
-      line-height: 1.3;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
+      font-size: 12.5px;
+      line-height: 1.35;
       text-align: center;
       pointer-events: auto;
       cursor: pointer;
+      z-index: 80;
     }
 
     .meeting-callout strong {
       display: block;
-      font-size: 10.5px;
+      font-size: 11px;
       color: var(--accent, var(--gold));
       margin-bottom: 2px;
     }
@@ -357,6 +377,7 @@
   <main class="layout">
     <section class="stage-wrap" id="stage">
       <img id="scene-img" class="stage-img" src="./escritorio_agentes.png" alt="Cenário do QG Operacional" />
+      <div id="desk-badges-layer"></div>
       <div id="agents-layer"></div>
       <div id="meeting-layer" class="hidden"></div>
     </section>
@@ -372,11 +393,13 @@
   </main>
 
   <form class="command-bar" onsubmit="sendCommand(event)">
-    <input id="cmd-input" type="text" placeholder="Ex.: 'Lucia falar com Marcelly', 'reuniao', 'mandar João pro café' ou 'voltar todos'..." required />
+    <input id="cmd-input" type="text" placeholder="Ex.: 'Lucia falar com Marcelly', 'Luciano pode ir pro café', 'segurar João na mesa' ou 'reuniao'..." required />
     <button type="submit" class="active">Enviar à Renata</button>
   </form>
 
   <script>
+    const MAX_CAFE_OCCUPANTS = 4;
+
     const SCENES = {
       ocupado: "./escritorio_agentes.png",
       vazio: "./escritorio_vazio.png",
@@ -393,14 +416,14 @@
       { x: 86, y: 95, scale: 1.06 }
     ];
 
-   const MEETING_SEATS = {
-  joao:     { x: 24, y: 48, line: "Subi o layout base — foco na leitura do gráfico." },
-  lucia:    { x: 42, y: 38, line: "Pauta fechada em 8 slides, sem excesso." },
-  marcelly: { x: 59, y: 38, line: "Rotas e prazos alinhados com a operação." },
-  luciano:  { x: 78, y: 48, line: "Margem e fluxo de caixa validados no DRE." },
-  renata:   { x: 35, y: 78, line: "Registrando decisões e próximas alçadas." },
-  julia:    { x: 67, y: 74, line: "Aprovado dentro da alçada prevista." }
-};
+    const MEETING_SEATS = {
+      joao:     { line: "Subi o layout base — foco na leitura do gráfico." },
+      lucia:    { line: "Pauta fechada em 8 slides, sem excesso." },
+      marcelly: { line: "Rotas e prazos alinhados com a operação." },
+      luciano:  { line: "Margem e fluxo de caixa validados no DRE." },
+      renata:   { line: "Registrando decisões e próximas alçadas." },
+      julia:    { line: "Aprovado dentro da alçada prevista." }
+    };
 
     const AGENTS = [
       {
@@ -408,52 +431,59 @@
         station: { x: 22, y: 66 },
         ask: "Marcelly, fechamos a pauta do carrossel?",
         reply: "Tô fechando rota agora — já te chamo!",
-        quoteCafe: "Café duplo pra destravar a pauta."
+        quoteCafe: "Café duplo pra destravar a pauta.",
+        skipReason: "Vou passar o café agora — fechando pauta do carrossel."
       },
       {
         id: "joao", name: "João", role: "Criação", color: "var(--joao)",
         station: { x: 39, y: 64 },
         ask: "Lú, subo o layout novo antes da revisão?",
         reply: "Ocupado no render, mas já aprovo a grade.",
-        quoteCafe: "Pausa rápida pra arejar as ideias."
+        quoteCafe: "Pausa rápida pra arejar as ideias.",
+        skipReason: "Fico na mesa — render em andamento."
       },
       {
         id: "marcelly", name: "Marcelly", role: "Operações & Rotas", color: "var(--marcelly)",
         station: { x: 56, y: 62 },
         ask: "Júlia, validou a margem da rota?",
         reply: "Em análise de alçada — já te retorno.",
-        quoteCafe: "Um espresso antes da próxima saída."
+        quoteCafe: "Um espresso antes da próxima saída.",
+        skipReason: "Vou ficar — aguardando retorno de rota."
       },
       {
         id: "luciano", name: "Luciano", role: "Finanças & BPO", color: "var(--luciano)",
         station: { x: 75, y: 78 },
         ask: "Renata, o fluxo de caixa bateu com o DRE?",
         reply: "Fechando conciliação, já libero o resumo.",
-        quoteCafe: "Esticando as pernas pós-fechamento."
+        quoteCafe: "Esticando as pernas pós-fechamento.",
+        skipReason: "Vou passar — fechando o DRE."
       },
       {
         id: "julia", name: "Júlia", role: "Alçadas & Margem", color: "var(--julia)",
         station: { x: 54, y: 88 },
         ask: "Luciano, alguma exceção acima da alçada?",
         reply: "Só um ajuste pontual no contrato.",
-        quoteCafe: "Sem boleto na pausa do café."
+        quoteCafe: "Sem boleto na pausa do café.",
+        skipReason: "Fico na estação — revisando alçadas."
       },
       {
         id: "renata", name: "Renata", role: "Coordenação", color: "var(--renata)",
         station: { x: 33, y: 90 },
         ask: "Equipe, alinhamento rápido de prioridades?",
         reply: "QGs sincronizados; sigo roteando.",
-        quoteCafe: "Copa liberada em turnos."
+        quoteCafe: "Copa liberada em turnos.",
+        skipReason: "Fico coordenando o QG por enquanto."
       }
     ];
 
     const state = AGENTS.map((a, idx) => ({
       ...a,
       spot: COFFEE_SPOTS[idx],
-      status: "working",
+      status: "working", // working | walking | talking | cafe
+      deskActive: true,
+      cafeDecision: "auto", // auto | go | skip
       x: a.station.x,
       y: a.station.y,
-      scale: 1,
       bubble: "",
       timers: []
     }));
@@ -498,7 +528,7 @@
       layer.classList.remove("hidden");
       layer.innerHTML = `
         <div class="meeting-callout"
-             style="left:${seat.x}%;top:${seat.y}%;--accent:${ag.color}"
+             style="--accent:${ag.color}"
              onclick="nextMeetingSpeaker()">
           <strong>${ag.name} · ${ag.role}</strong>
           ${seat.line}
@@ -514,17 +544,34 @@
       renderMeetingCallout();
     }
 
+    function renderDeskBadges(someoneInCafe) {
+      const layer = document.getElementById("desk-badges-layer");
+      if (mode === "cafe" || mode === "reuniao" || mode === "visao" || !someoneInCafe) {
+        layer.innerHTML = "";
+        return;
+      }
+
+      const absent = state.filter(a => !a.deskActive);
+      layer.innerHTML = absent.map(ag => `
+        <div class="desk-inactive-badge" style="left:${ag.station.x}%;top:${ag.station.y - 10}%">
+          ${ag.name}: Ausente · Copa
+        </div>
+      `).join("");
+    }
+
     function syncScene() {
       const stage = document.getElementById("stage");
       const img = document.getElementById("scene-img");
       const layer = document.getElementById("agents-layer");
       const meetingLayer = document.getElementById("meeting-layer");
+      const someoneInCafe = state.some(a => a.status === "cafe");
 
       stage.classList.toggle("scene-copa", mode === "cafe");
 
       if (mode === "reuniao") {
         img.src = SCENES.reuniao;
         layer.style.display = "none";
+        renderDeskBadges(false);
         renderMeetingCallout();
         return;
       }
@@ -534,33 +581,39 @@
       if (mode === "cafe") {
         img.src = SCENES.copa;
         layer.style.display = "block";
+        renderDeskBadges(false);
         return;
       }
 
       if (mode === "visao") {
         img.src = SCENES.ocupado;
         layer.style.display = "none";
+        renderDeskBadges(false);
         return;
       }
 
       const hasActive = state.some(a => a.status !== "working");
-      if (bgMode === "vazio") {
+      if (bgMode === "vazio" || someoneInCafe) {
         img.src = SCENES.vazio;
         layer.style.display = "block";
       } else {
         img.src = SCENES.ocupado;
         layer.style.display = hasActive ? "block" : "none";
       }
+
+      renderDeskBadges(someoneInCafe);
     }
 
     function renderAgents() {
       syncScene();
       if (mode === "reuniao") return;
 
+      const someoneInCafe = state.some(a => a.status === "cafe");
       const layer = document.getElementById("agents-layer");
-      const visibleAgents = (mode === "cafe" || bgMode === "vazio")
-        ? state
-        : state.filter(ag => ag.status !== "working");
+
+      const visibleAgents = mode === "cafe"
+        ? state.filter(ag => ag.status === "cafe")
+        : state.filter(ag => ag.status !== "cafe" && (bgMode === "vazio" || someoneInCafe || ag.status !== "working"));
 
       layer.innerHTML = visibleAgents.map(ag => {
         const dotClass = ag.status === "cafe" ? "cafe" : (ag.status === "working" ? "" : "busy");
@@ -600,7 +653,7 @@
       for (const off of offsets) {
         const x = Math.max(12, Math.min(88, target.station.x + off.dx));
         const y = Math.max(58, Math.min(94, target.station.y + off.dy));
-        const occupied = state.some(a => a.id !== target.id && Math.hypot(a.x - x, a.y - y) < 8);
+        const occupied = state.some(a => a.id !== target.id && a.status !== "cafe" && Math.hypot(a.x - x, a.y - y) < 8);
         if (!occupied) return { x, y };
       }
       return { x: 50, y: 76 };
@@ -613,7 +666,7 @@
       const visitor = state.find(a => a.id === visitorId);
       const target = state.find(a => a.id === targetId);
       if (!visitor || !target || visitor.id === target.id) return;
-      if (visitor.status === "cafe") return;
+      if (visitor.status === "cafe" || target.status === "cafe") return;
 
       const slot = freeSlotNear(target);
       activeInteraction = true;
@@ -660,13 +713,46 @@
       visitor.timers.push(t1, t2, t3, t4);
     }
 
-    function sendToCafe(ag, stayMs = 12000) {
+    function evaluateCafeDecision(ag, force = false) {
+      const occupants = state.filter(a => a.status === "cafe").length;
+
+      if (ag.cafeDecision === "skip" && !force) {
+        return { go: false, reason: ag.skipReason };
+      }
+
+      if (occupants >= MAX_CAFE_OCCUPANTS && !force) {
+        return { go: false, reason: "Copa cheia no momento — vou aguardar vagar." };
+      }
+
+      if (!force && ag.cafeDecision === "auto") {
+        const goes = Math.random() < 0.6;
+        if (!goes) return { go: false, reason: ag.skipReason };
+      }
+
+      return { go: true, reason: ag.quoteCafe };
+    }
+
+    function sendToCafe(ag, stayMs = 14000, force = false) {
+      const decision = evaluateCafeDecision(ag, force);
+      if (!decision.go) {
+        ag.bubble = decision.reason;
+        pushChat(ag.name, ag.color, `Decidiu ficar no escritório: "${decision.reason}"`);
+        renderAgents();
+        const tSkip = setTimeout(() => {
+          ag.bubble = "";
+          renderAgents();
+        }, 4800);
+        ag.timers.push(tSkip);
+        return false;
+      }
+
       clearAgentTimers(ag);
       ag.status = "cafe";
+      ag.deskActive = false;
       ag.x = ag.spot.x;
       ag.y = ag.spot.y;
-      ag.bubble = ag.quoteCafe;
-      pushChat(ag.name, ag.color, "Foi para a copa fazer uma pausa.");
+      ag.bubble = decision.reason;
+      pushChat(ag.name, ag.color, "Foi para a copa (mesa inativa no escritório).");
       renderAgents();
 
       const t1 = setTimeout(() => {
@@ -677,12 +763,15 @@
       const t2 = setTimeout(() => {
         if (mode !== "autonomo") return;
         ag.status = "working";
+        ag.deskActive = true;
         ag.x = ag.station.x;
         ag.y = ag.station.y;
+        pushChat(ag.name, ag.color, "Retornou da copa — mesa ativa novamente.");
         renderAgents();
       }, stayMs);
 
       ag.timers.push(t1, t2);
+      return true;
     }
 
     function handleAgentClick(id) {
@@ -692,6 +781,7 @@
       if (ag.status === "cafe") {
         clearAgentTimers(ag);
         ag.status = "working";
+        ag.deskActive = true;
         ag.x = ag.station.x;
         ag.y = ag.station.y;
         ag.bubble = "";
@@ -713,20 +803,38 @@
         document.getElementById("btn-" + m).classList.toggle("active", m === nextMode);
       });
 
-      state.forEach((ag, idx) => {
-        clearAgentTimers(ag);
-        ag.bubble = "";
-        if (nextMode === "cafe") {
-          ag.status = "cafe";
-          ag.x = ag.spot.x;
-          ag.y = ag.spot.y;
-          ag.bubble = idx % 2 === 0 ? ag.quoteCafe : "";
-        } else {
+      if (nextMode === "cafe") {
+        let count = 0;
+        state.forEach((ag, idx) => {
+          clearAgentTimers(ag);
+          ag.bubble = "";
+          if (ag.cafeDecision === "go" || (ag.cafeDecision === "auto" && count < MAX_CAFE_OCCUPANTS && idx % 2 === 0)) {
+            ag.status = "cafe";
+            ag.deskActive = false;
+            ag.x = ag.spot.x;
+            ag.y = ag.spot.y;
+            ag.bubble = ag.quoteCafe;
+            count++;
+          } else {
+            ag.status = "working";
+            ag.deskActive = true;
+            ag.x = ag.station.x;
+            ag.y = ag.station.y;
+          }
+        });
+        const namesIn = state.filter(a => a.status === "cafe").map(a => a.name).join(", ");
+        const namesOut = state.filter(a => a.status !== "cafe").map(a => a.name).join(", ");
+        pushChat("Renata", "var(--renata)", `Na copa agora: ${namesIn || "ninguém"}. Ficaram nas mesas: ${namesOut || "ninguém"}.`);
+      } else {
+        state.forEach(ag => {
+          clearAgentTimers(ag);
+          ag.bubble = "";
           ag.status = "working";
+          ag.deskActive = true;
           ag.x = ag.station.x;
           ag.y = ag.station.y;
-        }
-      });
+        });
+      }
 
       if (nextMode === "reuniao") {
         meetingSpeakerIdx = 0;
@@ -804,9 +912,24 @@
       } else if (lower.includes("voltar") || lower.includes("mesas")) {
         setMode("autonomo");
         pushChat("Renata", "var(--renata)", "Equipe retornando às estações.");
+      } else if ((lower.includes("segur") || lower.includes("ficar") || lower.includes("nao ir")) && mentioned.length >= 1) {
+        const ag = mentioned[0];
+        ag.cafeDecision = "skip";
+        if (ag.status === "cafe") {
+          clearAgentTimers(ag);
+          ag.status = "working";
+          ag.deskActive = true;
+          ag.x = ag.station.x;
+          ag.y = ag.station.y;
+          ag.bubble = "";
+        }
+        pushChat("Renata", "var(--renata)", `${ag.name} permanecerá na estação (pausa da copa bloqueada).`);
+        renderAgents();
       } else if (lower.includes("caf") && mentioned.length >= 1) {
+        const ag = mentioned[0];
+        ag.cafeDecision = "go";
         if (mode !== "autonomo") setMode("autonomo");
-        sendToCafe(mentioned[0], 14000);
+        sendToCafe(ag, 14000, true);
       } else if (mentioned.length >= 2) {
         if (mode !== "autonomo") setMode("autonomo");
         walkAndTalk(mentioned[0].id, mentioned[1].id, true);
@@ -823,8 +946,8 @@
       const working = state.filter(a => a.status === "working");
       if (working.length < 2) return;
       const visitor = working[Math.floor(Math.random() * working.length)];
-      if (Math.random() < 0.3) {
-        sendToCafe(visitor, 12000);
+      if (Math.random() < 0.35) {
+        sendToCafe(visitor, 14000, false);
       } else {
         const others = working.filter(a => a.id !== visitor.id);
         const target = others[Math.floor(Math.random() * others.length)];
@@ -832,7 +955,7 @@
       }
     }, 15000);
 
-    pushChat("Renata", "var(--renata)", "Cena reuniao.png integrada com balão rotativo por cadeira.");
+    pushChat("Renata", "var(--renata)", "QG atualizado: decisão individual para a copa, mesa inativa no escritório e balão da reunião no rodapé.");
     renderAgents();
     renderApprovals();
   </script>
