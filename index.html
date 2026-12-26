@@ -179,10 +179,14 @@
     }
 
     .stage-wrap.scene-copa .agent img {
-      height: clamp(185px, 27cqw, 295px);
+      height: clamp(180px, 26cqw, 285px);
     }
 
-    .stage-wrap.scene-reuniao-vazia .agent img {
+    .stage-wrap.scene-copa .agent.seated-sofa img {
+      height: clamp(145px, 20.5cqw, 225px);
+    }
+
+    .stage-wrap.scene-reuniao .agent img {
       height: clamp(128px, 17cqw, 190px);
     }
 
@@ -248,30 +252,22 @@
       margin-bottom: 2px;
     }
 
-    .meeting-callout {
+    .meeting-banner {
       position: absolute;
       left: 50%;
       bottom: 14px;
       transform: translateX(-50%);
-      width: min(88%, 540px);
+      width: min(88%, 560px);
       padding: 9px 14px;
       border-radius: 12px;
       background: rgba(15, 21, 32, 0.94);
-      border: 1.5px solid var(--accent, var(--gold));
+      border: 1.5px solid var(--border);
       box-shadow: 0 10px 24px rgba(0, 0, 0, 0.65);
       font-size: 12.5px;
       line-height: 1.35;
       text-align: center;
       pointer-events: auto;
-      cursor: pointer;
       z-index: 80;
-    }
-
-    .meeting-callout strong {
-      display: block;
-      font-size: 11px;
-      color: var(--accent, var(--gold));
-      margin-bottom: 2px;
     }
 
     .sidebar {
@@ -372,8 +368,8 @@
       <button id="btn-autonomo" class="active" onclick="setMode('autonomo')">Rotina Autônoma</button>
       <button id="btn-visao" onclick="setMode('visao')">Visão Geral (Mesas)</button>
       <button id="btn-reuniao" onclick="setMode('reuniao')">Reunião</button>
+      <button id="btn-convocar" onclick="summonMeeting()">Convocar Reunião</button>
       <button id="btn-cafe" onclick="setMode('cafe')">Copa</button>
-      <button id="btn-sala-bg" onclick="toggleMeetingBg()">Sala: Cheia</button>
       <button id="btn-fundo" onclick="toggleBgMode()">Fundo: Auto</button>
       <button id="btn-baloes" class="active" onclick="toggleBubbles()">Balões: ON</button>
     </div>
@@ -398,7 +394,7 @@
   </main>
 
   <form class="command-bar" onsubmit="sendCommand(event)">
-    <input id="cmd-input" type="text" placeholder="Ex.: 'Lucia falar com Marcelly', 'Luciano pode ir pro café', 'reuniao vazia' ou 'reuniao'..." required />
+    <input id="cmd-input" type="text" placeholder="Ex.: 'convocar reuniao', 'Lucia falar com Marcelly', 'Luciano pode ir pro café' ou 'voltar todos'..." required />
     <button type="submit" class="active">Enviar à Renata</button>
   </form>
 
@@ -409,18 +405,19 @@
       ocupado: "./escritorio_agentes.png",
       vazio: "./escritorio_vazio.png",
       copa: "./copa_vazia_sofa.png",
-      reuniao: "./reuniao.png",
       reuniaoVazia: "./reuniao_vazia.png"
     };
 
-    const COFFEE_SPOTS = [
-      { x: 44, y: 86, scale: 0.96 },
-      { x: 54, y: 96, scale: 1.08 },
-      { x: 64, y: 86, scale: 0.96 },
-      { x: 74, y: 96, scale: 1.09 },
-      { x: 82, y: 87, scale: 0.97 },
-      { x: 89, y: 96, scale: 1.06 }
-    ];
+    // Marcelly, Júlia e João têm sprites *_cafe.png sentados -> ocupam o sofá verde à esquerda
+    // Lúcia, Luciano e Renata ficam em pé ao longo do balcão/tapete à direita
+    const COFFEE_SPOTS = {
+      joao:     { x: 19, y: 74, scale: 0.96, seatedOnSofa: true },
+      marcelly: { x: 27, y: 74, scale: 0.96, seatedOnSofa: true },
+      julia:    { x: 35, y: 74, scale: 0.96, seatedOnSofa: true },
+      lucia:    { x: 56, y: 88, scale: 1.0,  seatedOnSofa: false },
+      luciano:  { x: 71, y: 94, scale: 1.06, seatedOnSofa: false },
+      renata:   { x: 85, y: 89, scale: 1.0,  seatedOnSofa: false }
+    };
 
     const MEETING_SEATS = {
       joao:     { x: 24, y: 66, scale: 0.92, line: "Subi o layout base — foco na leitura do gráfico." },
@@ -445,7 +442,7 @@
         station: { x: 39, y: 64 },
         ask: "Lú, subo o layout novo antes da revisão?",
         reply: "Ocupado no render, mas já aprovo a grade.",
-        quoteCafe: "Pausa rápida pra arejar as ideias.",
+        quoteCafe: "Sentado no sofá pra arejar as ideias.",
         skipReason: "Fico na mesa — render em andamento."
       },
       {
@@ -453,7 +450,7 @@
         station: { x: 56, y: 62 },
         ask: "Júlia, validou a margem da rota?",
         reply: "Em análise de alçada — já te retorno.",
-        quoteCafe: "Um espresso antes da próxima saída.",
+        quoteCafe: "Um espresso no sofá antes da saída.",
         skipReason: "Vou ficar — aguardando retorno de rota."
       },
       {
@@ -469,7 +466,7 @@
         station: { x: 54, y: 88 },
         ask: "Luciano, alguma exceção acima da alçada?",
         reply: "Só um ajuste pontual no contrato.",
-        quoteCafe: "Sem boleto na pausa do café.",
+        quoteCafe: "Pausa sentada, sem boleto.",
         skipReason: "Fico na estação — revisando alçadas."
       },
       {
@@ -482,10 +479,10 @@
       }
     ];
 
-    const state = AGENTS.map((a, idx) => ({
+    const state = AGENTS.map(a => ({
       ...a,
-      spot: COFFEE_SPOTS[idx],
-      status: "working",
+      spot: COFFEE_SPOTS[a.id],
+      status: "working", // working | walking | talking | cafe | meeting
       deskActive: true,
       cafeDecision: "auto",
       x: a.station.x,
@@ -500,7 +497,6 @@
     ];
 
     let mode = "autonomo";
-    let meetingBg = "cheia"; // cheia | vazia
     let bgMode = "auto";
     let showBubbles = true;
     let activeInteraction = false;
@@ -519,40 +515,43 @@
       return `./${ag.id}_em_pe_frente.png`;
     }
 
-    function renderMeetingCallout() {
+    function renderMeetingBanner() {
       const layer = document.getElementById("meeting-layer");
-      if (mode !== "reuniao" || meetingBg === "vazia" || !showBubbles) {
+      const attendees = state.filter(a => a.status === "meeting");
+      if (mode !== "reuniao" || !showBubbles) {
         layer.classList.add("hidden");
         layer.innerHTML = "";
         return;
       }
-      const order = Object.keys(MEETING_SEATS);
-      const id = order[meetingSpeakerIdx % order.length];
-      const ag = state.find(a => a.id === id);
-      const seat = MEETING_SEATS[id];
-      if (!ag || !seat) return;
 
       layer.classList.remove("hidden");
+      if (!attendees.length) {
+        layer.innerHTML = `
+          <div class="meeting-banner">
+            <strong>Sala de Reunião vazia</strong> — Nenhum agente decidiu se reunir agora.
+            <button style="margin-left:8px;padding:4px 10px;font-size:12px;" onclick="summonMeeting()">Convocar equipe</button>
+          </div>
+        `;
+        return;
+      }
+
+      const speaker = attendees[meetingSpeakerIdx % attendees.length];
+      const line = MEETING_SEATS[speaker.id]?.line || "Em pauta.";
       layer.innerHTML = `
-        <div class="meeting-callout"
-             style="--accent:${ag.color}"
-             onclick="nextMeetingSpeaker()">
-          <strong>${ag.name} · ${ag.role}</strong>
-          ${seat.line}
+        <div class="meeting-banner" style="border-color:${speaker.color}" onclick="nextMeetingSpeaker()">
+          <strong style="color:${speaker.color}">${speaker.name} · ${speaker.role}</strong>
+          ${line}
         </div>
       `;
     }
 
     function nextMeetingSpeaker() {
-      meetingSpeakerIdx = (meetingSpeakerIdx + 1) % Object.keys(MEETING_SEATS).length;
-      const order = Object.keys(MEETING_SEATS);
-      const ag = state.find(a => a.id === order[meetingSpeakerIdx]);
-      if (ag) pushChat(ag.name, ag.color, MEETING_SEATS[ag.id].line);
-      if (meetingBg === "vazia") {
-        renderAgents();
-      } else {
-        renderMeetingCallout();
-      }
+      const attendees = state.filter(a => a.status === "meeting");
+      if (!attendees.length) return;
+      meetingSpeakerIdx = (meetingSpeakerIdx + 1) % attendees.length;
+      const ag = attendees[meetingSpeakerIdx];
+      pushChat(ag.name, ag.color, MEETING_SEATS[ag.id]?.line || "Atualizando pauta.");
+      renderAgents();
     }
 
     function renderDeskBadges(someoneInCafe) {
@@ -578,19 +577,13 @@
       const someoneInCafe = state.some(a => a.status === "cafe");
 
       stage.classList.toggle("scene-copa", mode === "cafe");
-      stage.classList.toggle("scene-reuniao-vazia", mode === "reuniao" && meetingBg === "vazia");
+      stage.classList.toggle("scene-reuniao", mode === "reuniao");
 
       if (mode === "reuniao") {
-        if (meetingBg === "vazia") {
-          img.src = SCENES.reuniaoVazia;
-          layer.style.display = "block";
-          meetingLayer.classList.add("hidden");
-        } else {
-          img.src = SCENES.reuniao;
-          layer.style.display = "none";
-          renderMeetingCallout();
-        }
+        img.src = SCENES.reuniaoVazia;
+        layer.style.display = "block";
         renderDeskBadges(false);
+        renderMeetingBanner();
         return;
       }
 
@@ -627,12 +620,15 @@
       const layer = document.getElementById("agents-layer");
 
       if (mode === "reuniao") {
-        if (meetingBg !== "vazia") return;
-        const order = Object.keys(MEETING_SEATS);
-        const speakerId = order[meetingSpeakerIdx % order.length];
-        layer.innerHTML = state.map(ag => {
+        const attendees = state.filter(a => a.status === "meeting");
+        if (!attendees.length) {
+          layer.innerHTML = "";
+          return;
+        }
+        const speaker = attendees[meetingSpeakerIdx % attendees.length];
+        layer.innerHTML = attendees.map(ag => {
           const seat = MEETING_SEATS[ag.id];
-          const isSpeaker = ag.id === speakerId;
+          const isSpeaker = ag.id === speaker.id;
           return `
             <div class="agent ${isSpeaker ? "talking" : ""}" id="agent-${ag.id}"
                  style="left:${seat.x}%;top:${seat.y}%;--scale:${seat.scale};--accent:${ag.color};--z:${10 + Math.round(seat.y)}"
@@ -654,10 +650,11 @@
       layer.innerHTML = visibleAgents.map(ag => {
         const dotClass = ag.status === "cafe" ? "cafe" : (ag.status === "working" ? "" : "busy");
         const talkClass = ag.status === "talking" ? "talking" : "";
+        const seatedClass = (mode === "cafe" && ag.spot.seatedOnSofa) ? "seated-sofa" : "";
         const scale = mode === "cafe" ? ag.spot.scale : (0.88 + (ag.y - 60) * 0.005);
         const sprite = getAgentSprite(ag);
         return `
-          <div class="agent ${talkClass}" id="agent-${ag.id}"
+          <div class="agent ${talkClass} ${seatedClass}" id="agent-${ag.id}"
                style="left:${ag.x}%;top:${ag.y}%;--scale:${scale.toFixed(2)};--accent:${ag.color};--z:${10 + Math.round(ag.y)}"
                onclick="handleAgentClick('${ag.id}')">
             ${showBubbles && ag.bubble ? `<div class="bubble"><strong>${ag.name}</strong>${ag.bubble}</div>` : ""}
@@ -788,7 +785,7 @@
       ag.x = ag.spot.x;
       ag.y = ag.spot.y;
       ag.bubble = decision.reason;
-      pushChat(ag.name, ag.color, "Foi para a copa (mesa inativa no escritório).");
+      pushChat(ag.name, ag.color, ag.spot.seatedOnSofa ? "Foi para o sofá da copa (mesa inativa)." : "Foi para a copa (mesa inativa).");
       renderAgents();
 
       const t1 = setTimeout(() => {
@@ -808,6 +805,42 @@
 
       ag.timers.push(t1, t2);
       return true;
+    }
+
+    function summonMeeting(selectedIds = null) {
+      mode = "reuniao";
+      activeInteraction = false;
+      clearInterval(meetingTimer);
+      meetingTimer = null;
+
+      ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
+        document.getElementById("btn-" + m).classList.toggle("active", m === "reuniao");
+      });
+
+      const pool = selectedIds && selectedIds.length
+        ? state.filter(a => selectedIds.includes(a.id))
+        : state.filter(() => Math.random() < 0.75);
+
+      const attendees = pool.length ? pool : [state[0], state[2], state[5]];
+
+      state.forEach(ag => {
+        clearAgentTimers(ag);
+        ag.bubble = "";
+        if (attendees.some(a => a.id === ag.id)) {
+          ag.status = "meeting";
+          ag.deskActive = false;
+        } else {
+          ag.status = "working";
+          ag.deskActive = true;
+          ag.x = ag.station.x;
+          ag.y = ag.station.y;
+        }
+      });
+
+      meetingSpeakerIdx = 0;
+      pushChat("Renata", "var(--renata)", `Reunião convocada com: ${attendees.map(a => a.name).join(", ")}.`);
+      meetingTimer = setInterval(nextMeetingSpeaker, 6000);
+      renderAgents();
     }
 
     function handleAgentClick(id) {
@@ -838,6 +871,12 @@
       ["autonomo", "visao", "reuniao", "cafe"].forEach(m => {
         document.getElementById("btn-" + m).classList.toggle("active", m === nextMode);
       });
+
+      if (nextMode === "reuniao") {
+        // Sala começa vazia: só quem já estiver em 'meeting' aparece
+        renderAgents();
+        return;
+      }
 
       if (nextMode === "cafe") {
         let count = 0;
@@ -872,22 +911,7 @@
         });
       }
 
-      if (nextMode === "reuniao") {
-        meetingSpeakerIdx = 0;
-        const first = state.find(a => a.id === "joao");
-        if (first) pushChat(first.name, first.color, MEETING_SEATS.joao.line);
-        meetingTimer = setInterval(nextMeetingSpeaker, 6000);
-      }
-
       renderAgents();
-    }
-
-    function toggleMeetingBg() {
-      meetingBg = meetingBg === "cheia" ? "vazia" : "cheia";
-      const btn = document.getElementById("btn-sala-bg");
-      btn.textContent = meetingBg === "vazia" ? "Sala: Vazia" : "Sala: Cheia";
-      btn.classList.toggle("active", meetingBg === "vazia");
-      if (mode === "reuniao") renderAgents();
     }
 
     function toggleBgMode() {
@@ -950,14 +974,10 @@
       const lower = normalize(text);
       const mentioned = state.filter(a => lower.includes(a.id) || lower.includes(normalize(a.name)));
 
-      if (lower.includes("reuniao") && lower.includes("vazia")) {
-        meetingBg = "vazia";
-        document.getElementById("btn-sala-bg").textContent = "Sala: Vazia";
-        document.getElementById("btn-sala-bg").classList.add("active");
-        setMode("reuniao");
+      if (lower.includes("convoc") || (lower.includes("reuniao") && mentioned.length >= 1)) {
+        summonMeeting(mentioned.map(a => a.id));
       } else if (lower.includes("reuniao") || lower.includes("reuni")) {
         setMode("reuniao");
-        pushChat("Renata", "var(--renata)", "Equipe reunida na sala de reunião.");
       } else if (lower.includes("voltar") || lower.includes("mesas")) {
         setMode("autonomo");
         pushChat("Renata", "var(--renata)", "Equipe retornando às estações.");
@@ -1004,7 +1024,7 @@
       }
     }, 15000);
 
-    pushChat("Renata", "var(--renata)", "QG atualizado: reuniao_vazia.png integrada com alternância Sala: Cheia / Vazia.");
+    pushChat("Renata", "var(--renata)", "QG atualizado: sofá à esquerda para Marcelly, Júlia e João; reunião vazia até convocação.");
     renderAgents();
     renderApprovals();
   </script>
