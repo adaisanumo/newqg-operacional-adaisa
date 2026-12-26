@@ -1,0 +1,1 @@
+# newqg-operacional-adaisa
